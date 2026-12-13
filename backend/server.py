@@ -146,6 +146,51 @@ def get_generator_power_w(db):
     return rows[0][0] * 1000.0
 
 
+def hex_word(value):
+    '''0x-formatted fault word: 4 digits, or 8 for 32-bit values.'''
+    return f"0x{value:08X}" if value > 0xFFFF else f"0x{value:04X}"
+
+
+def get_fault_words(db):
+    '''Latest raw fault, warning and status words (see grabber).'''
+    if not table_exists(db, "fault_words_current"):
+        return []
+    rows = db.execute("SELECT name, kind, value, updated "
+                      "FROM fault_words_current ORDER BY name")
+    return [{"name": r[0], "kind": r[1], "value": r[2],
+             "hex": hex_word(r[2]), "updated": r[3]} for r in rows]
+
+
+def count_active_words(words):
+    '''Number of non-zero fault and warning words (states not counted).'''
+    return {kind: sum(1 for w in words if w["kind"] == kind and w["value"])
+            for kind in ("fault", "warning")}
+
+
+def get_json_data_faults(limit):
+    '''Raw fault data: current words and the most recent changes.'''
+    db = Database("data/db.sqlite")
+    words = get_fault_words(db)
+    changes = []
+    if table_exists(db, "fault_word_changes"):
+        rows = db.execute("SELECT time, name, kind, old_value, new_value "
+                          "FROM fault_word_changes ORDER BY ID DESC LIMIT ?",
+                          (int(limit),))
+        changes = [{"time": r[0], "name": r[1], "kind": r[2],
+                    "old_value": r[3], "new_value": r[4],
+                    "old_hex": None if r[3] is None else hex_word(r[3]),
+                    "new_hex": hex_word(r[4])} for r in rows]
+    active = count_active_words(words)
+    return json.dumps({
+        "state": "ok",
+        "supported": len(words) > 0,
+        "active_fault_words": active["fault"],
+        "active_warning_words": active["warning"],
+        "words": words,
+        "changes": changes,
+    })
+
+
 def get_ext_values(db, table, date_string):
     '''Per-period grid import and battery charge/discharge (kWh).
     Values are None where the device did not report them.'''
@@ -243,6 +288,7 @@ def get_json_data_current():
     earned_today, saved_today = compute_earnings(self_today, fed_in_today, system)
 
     battery = get_battery_current(db)
+    active_words = count_active_words(get_fault_words(db))
 
     # Build response data
     data = {
@@ -252,6 +298,8 @@ def get_json_data_current():
         "has_grid_meter": has_grid_meter(),
         "has_generator": bool(config.config_data['device'].get('generator', False)),
         "generator_power_w": get_generator_power_w(db),
+        "active_fault_words": active_words["fault"],
+        "active_warning_words": active_words["warning"],
         "currently_produced_w": rows_cur[0][1] * 1000.0,  # kW -> W
         "currently_consumed_grid_w": 0.0 if off_grid else rows_cur[0][2] * 1000.0,
         "currently_consumed_pv_w": rows_cur[0][3] * 1000.0,  # kW -> W
@@ -495,6 +543,7 @@ def get_json_data_history(table, search_date):
 # .../query?type=current
 # .../query?type=dates
 # .../query?type=historical&table=days&date=2022-08-03
+# .../query?type=faults&limit=100   (raw fault/warning/status words + changes)
 # etc.
 @app.route("/query", methods=['GET'])
 def handle_request():
@@ -528,6 +577,9 @@ def handle_request():
             return data
         elif _type == "years_in_all_time":
             data = get_json_data_history_details("years", "")
+            return data
+        elif _type == "faults":
+            data = get_json_data_faults(request.args.get('limit', 100))
             return data
         elif _type == "statistics":
             data = get_json_data_statistics()

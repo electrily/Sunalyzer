@@ -2,6 +2,18 @@ import requests
 import logging
 
 
+def map_device_status(status_json):
+    '''StatusCode (state) and ErrorCode (fault) from a CommonInverterData
+    response, or None when absent.'''
+    status = (((status_json or {}).get("Body") or {}).get("Data") or {}).get("DeviceStatus") or {}
+    words = {}
+    for name, kind, key in (('status_code', 'state', 'StatusCode'),
+                            ('error_code', 'fault', 'ErrorCode')):
+        if isinstance(status.get(key), (int, float)):
+            words[name] = {'kind': kind, 'value': int(status[key])}
+    return words or None
+
+
 # Fronius Symo/Gn24 devices
 class Fronius:
     def __init__(self, config):
@@ -14,6 +26,11 @@ class Fronius:
 
         self.url_inverter = (
             f"http://{self.host_name}/solar_api/v1/GetPowerFlowRealtimeData.fcgi")
+        # Device status (StatusCode / ErrorCode) for raw fault data
+        self.url_status = (
+            f"http://{self.host_name}/solar_api/v1/GetInverterRealtimeData.cgi"
+            f"?Scope=Device&DeviceId=1&DataCollection=CommonInverterData")
+        self.fault_words = None
         self.url_meter = (
             f"http://{self.host_name}/solar_api/v1/GetMeterRealtimeData.cgi?Scope=System")
 
@@ -100,6 +117,17 @@ class Fronius:
         self.current_power_consumed_from_pv_kw = cur_consumption_from_pv
         self.current_power_consumed_total_kw = cur_consumption_total
 
+    def read_fault_words(self):
+        '''Raw StatusCode / ErrorCode from the Solar API, or None. A failure
+        here never stops the power data.'''
+        try:
+            r = requests.get(self.url_status, timeout=5)
+            r.raise_for_status()
+            return map_device_status(r.json())
+        except Exception as e:
+            logging.debug(f"Fronius device: no device status: {e}")
+            return None
+
     def update(self):
         '''Updates all device stats.'''
         try:
@@ -114,6 +142,7 @@ class Fronius:
                 self.copy_data(r_inverter.json(), r_meter.json())
             else:
                 self.copy_data(r_inverter.json(), "{}") # Null meter data
+            self.fault_words = self.read_fault_words()
         except requests.exceptions.Timeout:
             logging.error(f"Fronius device: Timeout requesting "
                           f"'{self.url_inverter}' or '{self.url_meter}'")

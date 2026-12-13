@@ -1,8 +1,8 @@
 import logging
 
 from .modbus_common import (
-    HOLDING, ModbusInverter, ModbusRtuTransport, ModbusTcpTransport, Reg,
-    parse_phases)
+    HOLDING, FaultReg, ModbusInverter, ModbusRtuTransport, ModbusTcpTransport,
+    Reg, parse_phases)
 
 
 # =============================================================================
@@ -34,6 +34,17 @@ REGISTERS = {
     'meter_type': Reg(37125, 'u16', 1.0, HOLDING),      # 0 single-, 1 three-phase
 }
 
+# Raw fault data: alarm bitfields 32008-32010, device status 32089 and fault
+# code 32090 (Huawei SUN2000 Modbus interface definitions; bit meanings to be
+# confirmed per model).
+FAULT_REGISTERS = {
+    'device_status': FaultReg('state', 32089),
+    'fault_code': FaultReg('fault', 32090),
+    'alarm_1': FaultReg('fault', 32008),
+    'alarm_2': FaultReg('fault', 32009),
+    'alarm_3': FaultReg('fault', 32010),
+}
+
 
 def _tcp(cfg):
     return ModbusTcpTransport(
@@ -51,6 +62,7 @@ class Huawei(ModbusInverter):
     CONFIG_KEY = 'huawei'
     TRANSPORTS = _TRANSPORTS
     DEFAULT_CONNECTION = 'modbus_tcp'
+    FAULT_REGISTERS = FAULT_REGISTERS
 
     def configure(self, cfg):
         self.phases = parse_phases(cfg, self.NAME, allow_auto=True)

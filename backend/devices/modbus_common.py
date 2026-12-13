@@ -243,6 +243,44 @@ class Reg:
         return self.decode(words)
 
 
+# -----------------------------------------------------------------------------
+# Raw fault, warning and status words
+# -----------------------------------------------------------------------------
+
+# What a fault word holds. Decoding the values into vendor codes and fixes is
+# a separate step (see doc/fault_detection_design.md, layer 1).
+FAULT_KINDS = ('state', 'warning', 'fault')
+
+
+class FaultReg(Reg):
+    '''A register holding a running state, warning bits/code or fault
+    bits/code. kind is one of FAULT_KINDS.'''
+
+    def __init__(self, kind, address, kind_of_value='u16', table=HOLDING,
+                 word_order='big'):
+        if kind not in FAULT_KINDS:
+            raise ValueError(f"unknown fault register kind '{kind}'")
+        super().__init__(address, kind_of_value, 1, table, word_order)
+        self.fault_kind = kind
+
+
+def read_fault_words(transport, registers, device_name):
+    '''Reads raw fault words: {name: {'kind': ..., 'value': int}}.
+
+    Each word is read on its own and a failing read only skips that word, so
+    a wrong or unsupported fault register never breaks power monitoring.
+    Returns None when no word could be read.'''
+    words = {}
+    for name, reg in registers.items():
+        try:
+            words[name] = {'kind': reg.fault_kind,
+                           'value': int(reg.read(transport))}
+        except Exception as e:
+            logging.debug(f"{device_name} device: could not read fault "
+                          f"word '{name}' (register {reg.address}): {e}")
+    return words or None
+
+
 def read_sum(transport, regs):
     '''Reads and sums a list of registers (e.g. PV1 + PV2 + ...).'''
     return sum(r.read(transport) for r in regs)
@@ -271,6 +309,8 @@ DATA_FIELDS = (
 #   total_energy_battery_discharged_kwh  lifetime energy out of the battery
 #   total_energy_imported_kwh            lifetime energy bought from the grid
 #   current_power_generator_kw           power supplied by a generator
+#   fault_words                          raw fault/alarm/status words, see
+#                                        read_fault_words() (decoded later)
 OPTIONAL_FIELDS = (
     'battery_soc_percent',
     'current_power_battery_kw',
@@ -278,6 +318,7 @@ OPTIONAL_FIELDS = (
     'total_energy_battery_discharged_kwh',
     'total_energy_imported_kwh',
     'current_power_generator_kw',
+    'fault_words',
 )
 
 
@@ -402,11 +443,19 @@ class ModbusInverter:
     def read_values(self, transport):
         raise NotImplementedError
 
+    def fault_registers(self):
+        '''{name: FaultReg} to read each update, or None (no fault data).'''
+        return getattr(self, 'FAULT_REGISTERS', None)
+
     def update(self):
         '''Updates all device stats.'''
         try:
             self.transport.open()
             apply_readings(self, self.NAME, **self.read_values(self.transport))
+            registers = self.fault_registers()
+            if registers:
+                self.fault_words = read_fault_words(
+                    self.transport, registers, self.NAME)
         except Exception as e:
             logging.error(f"{self.NAME} device: error communicating with "
                           f"{self.transport.describe()}: {e}")

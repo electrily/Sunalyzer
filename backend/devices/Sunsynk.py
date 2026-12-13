@@ -1,5 +1,5 @@
 from .modbus_common import (
-    HOLDING, ModbusInverter, Reg, TRANSPORTS, parse_phases, read_sum)
+    HOLDING, FaultReg, ModbusInverter, Reg, TRANSPORTS, parse_phases, read_sum)
 
 
 # =============================================================================
@@ -59,6 +59,16 @@ REGISTER_MAPS = {
         'total_battery_charge': _energy(72),
         'total_battery_discharge': _energy(74),
         'generator_power': _power(166),  # GEN port power
+        # Raw fault data (kellerza/sunsynk single-phase map; unverified)
+        'faults': {
+            'run_state': FaultReg('state', 59),
+            'warning_1': FaultReg('warning', 101),
+            'warning_2': FaultReg('warning', 102),
+            'fault_1': FaultReg('fault', 103),
+            'fault_2': FaultReg('fault', 104),
+            'fault_3': FaultReg('fault', 105),
+            'fault_4': FaultReg('fault', 106),
+        },
     },
     'three_phase': {
         'total_pv': _energy(534),
@@ -73,6 +83,19 @@ REGISTER_MAPS = {
         'total_battery_charge': _energy(516),
         'total_battery_discharge': _energy(518),
         'generator_power': _power(667),  # GEN port power, all phases
+        # Raw fault data, from the Deye three-phase Modbus protocol:
+        # 500 operating status (0 standby, 1 self-test, 2 normal, 3 alarm,
+        # 4 fault), 553-554 warning words, 555-558 fault words (bits map to
+        # the protocol's fault code table).
+        'faults': {
+            'run_state': FaultReg('state', 500),
+            'warning_1': FaultReg('warning', 553),
+            'warning_2': FaultReg('warning', 554),
+            'fault_1': FaultReg('fault', 555),
+            'fault_2': FaultReg('fault', 556),
+            'fault_3': FaultReg('fault', 557),
+            'fault_4': FaultReg('fault', 558),
+        },
     },
 }
 
@@ -107,6 +130,9 @@ class Sunsynk(ModbusInverter):
         self.has_battery = bool(cfg.get('has_battery', True))
         # Generator on the inverter's GEN port (device: generator: true)
         self.has_generator = bool(self.device_cfg.get('generator', False))
+
+    def fault_registers(self):
+        return self.registers['faults']
 
     def read_values(self, transport):
         m = self.registers

@@ -221,6 +221,26 @@ When the inverter reports a battery and its grid import counter (currently Deye/
 
 With `system: off_grid`, feed-in and grid import are treated as zero, the dashboard hides the feed-in rows, and savings value all self-supplied energy at `price_per_grid_kwh`.
 
+#### Fault data (raw)
+
+Sunalyzer reads each inverter's own fault, warning and status words on every reading and stores them as they are. Decoding them into vendor fault codes and recommended fixes is planned (see [doc/fault_detection_design.md](doc/fault_detection_design.md)).
+
+| Brand | Words read | Source |
+| ----- | ---------- | ------ |
+| Deye / Sunsynk three-phase | operating status (500), warning words 1-2 (553-554), fault words 1-4 (555-558) | Deye three-phase Modbus protocol |
+| Deye / Sunsynk single-phase | status (59), warnings (101-102), faults (103-106) | community register map, unverified |
+| Huawei | device status (32089), fault code (32090), alarm words 1-3 (32008-32010) | Huawei interface definitions |
+| Solis | inverter status (33095), fault words 01-05 (33116-33120), working status (33121) | Solis hybrid protocol, unverified |
+| Sungrow | work state (5038), fault/alarm code (5045), documented addresses | SG protocol, to be confirmed on SH |
+| Growatt | inverter status (input 0), fault code (input 105) | model dependent, unverified |
+| GoodWe | work mode, error codes, warning code, diagnose result | `goodwe` library |
+| Fronius | StatusCode and ErrorCode from the Solar API | Solar API device status |
+
+* A fault register that cannot be read is skipped; it never interrupts power monitoring.
+* `data/db.sqlite` keeps the latest value of every word (`fault_words_current`) and a log of every change (`fault_word_changes`, last 10,000 changes). Changes are also written to `data/grabber.log`.
+* `query?type=faults&limit=100` returns the words (decimal and hex), the most recent changes and the number of non-zero fault and warning words; `query?type=current` includes those two counts.
+* `backend/tools/probe_device.py` prints the raw words and the registers behind them, for checking against the inverter display.
+
 #### Modbus TCP settings (Huawei, Sungrow, gateways)
 
 When `connection` is `modbus_tcp`, these settings apply to any Modbus device block:

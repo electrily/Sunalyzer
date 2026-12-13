@@ -185,6 +185,13 @@ def ensure_ext_tables(db):
                "(date STRING PRIMARY KEY, soc REAL, power_kw REAL)")
     db.execute("CREATE TABLE IF NOT EXISTS generator_current "
                "(date STRING PRIMARY KEY, power_kw REAL)")
+    # Raw fault, warning and status words (decoded in a later step)
+    db.execute("CREATE TABLE IF NOT EXISTS fault_words_current "
+               "(name STRING PRIMARY KEY, kind STRING, value INTEGER, "
+               "updated STRING)")
+    db.execute("CREATE TABLE IF NOT EXISTS fault_word_changes "
+               "(ID INTEGER PRIMARY KEY AUTOINCREMENT, time STRING, "
+               "name STRING, kind STRING, old_value INTEGER, new_value INTEGER)")
 
 
 def insert_ext_values(db, table_name, date_string, values):
@@ -244,6 +251,36 @@ def insert_battery_minute(db, day_string, time_string, soc, power_kw):
     else:
         db.execute("INSERT INTO battery_high_res VALUES (?, ?)",
                    (day_string, entry))
+
+
+# Fault word changes kept in the log (oldest removed first)
+MAX_FAULT_WORD_CHANGES = 10000
+
+
+def insert_fault_words(db, words, timestamp):
+    '''Stores the latest raw fault words and logs every change.
+
+    words: {name: {'kind': 'state'|'warning'|'fault', 'value': int}}.
+    The first value seen for a word is logged too (old_value NULL), so the
+    log always starts from a known state.'''
+    for name, word in words.items():
+        rows = db.execute("SELECT value FROM fault_words_current WHERE name=?",
+                          (name,))
+        old = rows[0][0] if rows else None
+        if old != word['value']:
+            db.execute("INSERT INTO fault_word_changes "
+                       "(time, name, kind, old_value, new_value) "
+                       "VALUES (?, ?, ?, ?, ?)",
+                       (timestamp, name, word['kind'], old, word['value']))
+            if old is not None:
+                logging.info(f"Grabber: {word['kind']} word '{name}' changed "
+                             f"0x{old:04X} -> 0x{word['value']:04X}")
+        db.execute("INSERT OR REPLACE INTO fault_words_current "
+                   "VALUES (?, ?, ?, ?)",
+                   (name, word['kind'], word['value'], timestamp))
+    db.execute(f"DELETE FROM fault_word_changes WHERE ID IN ("
+               f"SELECT ID FROM fault_word_changes ORDER BY ID DESC "
+               f"LIMIT -1 OFFSET {MAX_FAULT_WORD_CHANGES})")
 
 
 def insert_battery_current(db, soc, power_kw):
@@ -404,6 +441,10 @@ def update_data(device):
     if getattr(device, "has_battery", False):
         insert_battery_current(db, device.battery_soc_percent,
                                device.current_power_battery_kw)
+    fault_words = getattr(device, "fault_words", None)
+    if fault_words:
+        insert_fault_words(db, fault_words,
+                           datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     if getattr(device, "current_power_generator_kw", None) is not None:
         db.execute("INSERT OR REPLACE INTO generator_current VALUES ('cur', ?)",
                    (device.current_power_generator_kw,))
