@@ -46,7 +46,17 @@ def discover(broadcast='255.255.255.255', timeout_s=3.0):
 
 
 if __name__ == '__main__':
-    loggers = discover(*sys.argv[1:2])
+    try:
+        loggers = discover(*sys.argv[1:2])
+    except OSError as e:
+        sys.exit(
+            f"Could not send the discovery broadcast: {e}\n"
+            "Check that this computer is on the same network (router/WiFi)\n"
+            "as the data logger, not on a phone hotspot or VPN. On macOS,\n"
+            "also allow your terminal app under System Settings > Privacy &\n"
+            "Security > Local Network. You can also pass your subnet's\n"
+            "broadcast address, e.g.:\n"
+            "    python backend/tools/discover_solarman.py 192.168.1.255")
     if not loggers:
         print("No Solarman loggers answered.")
     for logger in loggers:
