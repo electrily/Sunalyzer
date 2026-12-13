@@ -1,4 +1,4 @@
-from .modbus_common import INPUT, ModbusInverter, Reg, parse_phases
+from .modbus_common import INPUT, FaultReg, ModbusInverter, Reg, parse_phases
 
 
 # =============================================================================
@@ -31,11 +31,24 @@ REGISTERS = {
     'total_load': Reg(33177, 'u32', 1.0, INPUT),      # Total load energy, kWh
 }
 
+# Raw fault data (Solis hybrid RS485 protocol, unverified): inverter status
+# 33095, fault status words 01-05 at 33116-33120, working status 33121.
+FAULT_REGISTERS = {
+    'inverter_status': FaultReg('state', 33095, table=INPUT),
+    'fault_1_grid': FaultReg('fault', 33116, table=INPUT),
+    'fault_2_backup': FaultReg('fault', 33117, table=INPUT),
+    'fault_3_battery': FaultReg('fault', 33118, table=INPUT),
+    'fault_4_inverter': FaultReg('fault', 33119, table=INPUT),
+    'fault_5_inverter': FaultReg('fault', 33120, table=INPUT),
+    'working_status': FaultReg('state', 33121, table=INPUT),
+}
+
 
 class Solis(ModbusInverter):
     NAME = 'Solis'
     CONFIG_KEY = 'solis'
     DEFAULT_CONNECTION = 'modbus_rtu'
+    FAULT_REGISTERS = FAULT_REGISTERS
 
     def configure(self, cfg):
         self.phases = parse_phases(cfg, self.NAME)

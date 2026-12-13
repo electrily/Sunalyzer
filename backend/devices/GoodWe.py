@@ -34,6 +34,23 @@ def _first(data, *keys):
     return None
 
 
+# Raw fault data from the goodwe runtime values: name -> (kind, key).
+FAULT_KEYS = {
+    'work_mode': ('state', 'work_mode'),
+    'error_codes': ('fault', 'error_codes'),
+    'warning_code': ('warning', 'warning_code'),
+    'diagnose_result': ('warning', 'diagnose_result'),
+}
+
+
+def map_fault_words(data):
+    '''Raw fault/warning/status words from goodwe runtime data, or None.'''
+    words = {name: {'kind': kind, 'value': int(data[key])}
+             for name, (kind, key) in FAULT_KEYS.items()
+             if isinstance(data.get(key), (int, float))}
+    return words or None
+
+
 def map_runtime_data(data):
     '''Maps a goodwe runtime data dict onto apply_readings() kwargs.'''
     grid_export_w = _first(data, 'active_power', 'meter_active_power',
@@ -100,6 +117,7 @@ class GoodWe:
         try:
             data = asyncio.run(self._read())
             apply_readings(self, self.NAME, **map_runtime_data(data))
+            self.fault_words = map_fault_words(data)
         except Exception as e:
             logging.error(f"{self.NAME} device: error communicating with "
                           f"{self.host_name}:{self.port}: {e}")

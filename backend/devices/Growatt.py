@@ -1,6 +1,6 @@
 from .modbus_common import (
-    INPUT, ModbusInverter, ModbusRtuTransport, ModbusTcpTransport, Reg,
-    parse_phases)
+    INPUT, FaultReg, ModbusInverter, ModbusRtuTransport, ModbusTcpTransport,
+    Reg, parse_phases)
 
 
 # =============================================================================
@@ -39,6 +39,14 @@ REGISTERS = {
     'total_export': _u32(1050),      # Etogrid_total, kWh
 }
 
+# Raw fault data: inverter status (input 0) and fault code (input 105).
+# Some models (e.g. SPH-TL3) report faults in input 1001-1008 instead, so
+# these are to be confirmed per model.
+FAULT_REGISTERS = {
+    'inverter_status': FaultReg('state', 0, table=INPUT),
+    'fault_code': FaultReg('fault', 105, table=INPUT),
+}
+
 _TRANSPORTS = {
     'modbus_rtu': ModbusRtuTransport,
     'modbus_tcp': ModbusTcpTransport,
@@ -50,6 +58,7 @@ class Growatt(ModbusInverter):
     CONFIG_KEY = 'growatt'
     TRANSPORTS = _TRANSPORTS
     DEFAULT_CONNECTION = 'modbus_rtu'
+    FAULT_REGISTERS = FAULT_REGISTERS
 
     def configure(self, cfg):
         self.phases = parse_phases(cfg, self.NAME)

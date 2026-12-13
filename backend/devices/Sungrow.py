@@ -1,4 +1,4 @@
-from .modbus_common import INPUT, ModbusInverter, Reg, parse_phases
+from .modbus_common import INPUT, FaultReg, ModbusInverter, Reg, parse_phases
 
 
 # =============================================================================
@@ -39,11 +39,20 @@ REGISTERS = {
     'total_export': _u32(13046, 0.1),     # Total export energy, kWh
 }
 
+# Raw fault data (doc addresses 5038 work state, 5045 fault/alarm code; the
+# fault code is only meaningful in fault or alarm state). Documented for SG
+# string inverters; to be confirmed on SH hybrids.
+FAULT_REGISTERS = {
+    'work_state': FaultReg('state', 5038 - 1, table=INPUT),
+    'fault_code': FaultReg('fault', 5045 - 1, table=INPUT),
+}
+
 
 class Sungrow(ModbusInverter):
     NAME = 'Sungrow'
     CONFIG_KEY = 'sungrow'
     DEFAULT_CONNECTION = 'modbus_tcp'
+    FAULT_REGISTERS = FAULT_REGISTERS
 
     def configure(self, cfg):
         self.phases = parse_phases(cfg, self.NAME)
