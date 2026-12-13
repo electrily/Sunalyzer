@@ -64,6 +64,8 @@ Brand coverage follows the brands supported by popular monitoring apps (Sungrow,
 
 To check a new inverter before starting Sunalyzer, run `python backend/tools/probe_device.py` from the repository root. It reads the device configured in `data/config.yml` once and prints the decoded values and the raw registers behind them. It only reads, and never touches the database.
 
+To run from source without Docker (e.g. on a laptop next to the inverter), create a virtualenv in `.venv`, install `requirements.txt`, put your config in `data/config.yml`, and run `local_testing/run-local.sh`. It probes the device first, then starts the grabber and web server, and stops both on Ctrl-C.
+
 Any inverter with an RS485 Modbus port can also be reached over the network with an RS485-to-Ethernet/WiFi gateway (e.g. Elfin EW11, Waveshare) using `connection: modbus_tcp`.
 
 Contributions for the support of additional devices are welcome. Please feel free to reach out to me or submit a pull request directly.
