@@ -34,9 +34,35 @@ Currently Sunalyzer provides an **English** and a **German** user interface. The
 ## Supported Devices
 
 Sunalyzer provides integrations for the following device types (inverters/smart meters):
-* Fronius (Symo/Gen24)
-* Sunsynk/Deye (single-phase hybrid inverters, via WiFi/LAN dongle or RS485)
-* Dummy device (for testing purposes)
+| Brand (`device:type`)        | Single-phase                    | Three-phase                          | Local connection                                  |
+| ---------------------------- | ------------------------------- | ------------------------------------ | ------------------------------------------------- |
+| Fronius (`Fronius`)          | Symo/Primo/Gen24                | Symo/Gen24                           | Solar API over LAN                                |
+| Sunsynk, Deye, Sol-Ark (`Sunsynk` / `Deye`) | SG01LP1, SG03LP1, SG05LP1 | SG04LP3, SG05LP3 (LV), SG01HP3, SG02HP3 (HV) | Solarman WiFi/LAN logger, RS485, Modbus TCP gateway |
+| Solis / Ginlong (`Solis`)    | RHI-ES-5G, S6-EH1P              | RHI-3P-HVES-5G, S6-EH3P              | RS485, Solarman-based logger, Modbus TCP gateway  |
+| Huawei (`Huawei`)            | SUN2000-KTL-L1                  | SUN2000-KTL-M1, -MB0, -MAP0          | SDongleA/B Modbus TCP, inverter WLAN, RS485       |
+| Sungrow (`Sungrow`)          | SH-RS                           | SH-RT, SH-T                          | WiNet-S/S2 Modbus TCP, LAN port, RS485            |
+| Growatt (`Growatt`)          | SPH, SPA                        | SPH-TL3 BH, SPA-TL3 BH               | RS485, Modbus TCP gateway                         |
+| GoodWe (`GoodWe`)            | ES, EM, BP, EH, D-NS, XS, MS    | ET, BT, BH, DT, SDT                  | WiFi/LAN Kit, Kit-20, Ezlink (UDP 8899 / TCP 502) |
+| Dummy (`Dummy`)              | for testing                     |                                      |                                                   |
+
+Brand coverage follows the brands supported by popular monitoring apps (Sungrow, Huawei, Growatt, Deye, Solis), plus Sunsynk/Sol-Ark and GoodWe. Unlike those apps, Sunalyzer reads everything locally; no vendor cloud account is needed.
+
+> **Register maps need verifying on real hardware.** The new Modbus drivers use the vendors' published register maps (or the de-facto community maps), but addresses and scales can differ by model and firmware. Run with `logging: verbose` and compare the logged values with the inverter display or vendor app before trusting the numbers. Corrections are very welcome.
+
+### WiFi/LAN dongles (2023+ hardware)
+
+| Dongle                                         | Works locally? | How                                                                 |
+| ---------------------------------------------- | -------------- | ------------------------------------------------------------------- |
+| Solarman LSW-3 / LSE-3 (Deye, Sunsynk, Sol-Ark, some Solis) | Yes | `connection: solarman`, port 8899. Find IP and serial with `python backend/tools/discover_solarman.py`. Newer firmware sometimes sends duplicate frames; `error_correction: true` (default) handles that. |
+| Sunsynk E-Linter / Sunsynk Connect dongle      | No             | Cloud-only. Use RS485 (`modbus_rtu`) or an RS485 Modbus TCP gateway. |
+| Huawei SDongleA-05 / SDongleB-06               | Yes            | Enable *Modbus TCP (unrestricted)* in FusionSolar, then `modbus_tcp` on port 502, unit 1. |
+| Huawei inverter built-in WLAN                  | Yes            | Connect to the inverter hotspot: `192.168.200.1`, port 6607, unit 0. |
+| Sungrow WiNet-S / WiNet-S2                     | Yes            | `modbus_tcp` on port 502, unit 1. Update dongle firmware if refused. |
+| Solis S3-WIFI-ST                               | No             | Cloud-only. Use RS485 or a gateway alongside it.                     |
+| Growatt ShineWiFi-X / ShineLAN-X               | No             | Cloud-only. Use RS485 or a gateway.                                  |
+| GoodWe WiFi Kit, LAN Kit, WiFi/LAN Kit-20, Ezlink3000 | Yes     | UDP 8899 by default; newer modules also accept Modbus TCP on 502.    |
+
+Any inverter with an RS485 Modbus port can also be reached over the network with an RS485-to-Ethernet/WiFi gateway (e.g. Elfin EW11, Waveshare) using `connection: modbus_tcp`.
 
 Contributions for the support of additional devices are welcome. Please feel free to reach out to me or submit a pull request directly.
 
@@ -90,7 +116,7 @@ Sunalyzer is configured via a YAML file called *config.yml*. This file has to be
 | ----------------------------- | --------------------------------------------------------------------------------------------------- |
 | logging                       | Can be 'normal' (only basic logging) or 'verbose' (verbose logging for debug purposes).             |
 | time_zone                     | The time zone that will be used to generate time stamps for logged data. E.g. "Europe/Berlin".      |
-| device:type                   | Name of the device plugin to use. Currently "Fronius", "Sunsynk" and "Dummy" are supported.         |
+| device:type                   | Device plugin: "Fronius", "Sunsynk", "Deye", "Solis", "Huawei", "Sungrow", "Growatt", "GoodWe" or "Dummy". |
 | device:start_date             | The date on which the inverter first started production (YYYY-MM-DD).                               |
 | prices:price_per_grid_kwh     | Price for 1 kWh consumed from the grid (e.g. in €).                                                 |
 | prices:revenue_per_fed_in_kwh | Revenue for 1 fed in kWh (e.g. in €).                                                               |
@@ -109,14 +135,18 @@ Additional settings are required depending on the selected device plugin:
 
 #### Sunsynk
 
-Sunsynk/Deye single-phase hybrid inverters are read locally (no cloud) over Modbus. Two transports are supported, selected via `sunsynk::connection`:
+Sunsynk/Deye/Sol-Ark hybrid inverters (single- and three-phase) are read locally (no cloud) over Modbus. With `device:type: Deye` use a `deye:` block instead; the settings are the same. The transport is selected via `sunsynk::connection`:
 
 * `solarman` – talks to the inverter's WiFi/LAN data logger (the "dongle") over TCP using the Solarman V5 protocol. This is the default and needs no extra hardware.
 * `modbus_rtu` – talks directly to the inverter's RS485 port via a USB-RS485 adapter. The host serial device must be passed into the container (see below).
 
 | Setting                       | Description                                                                                  |
 | ----------------------------- | -------------------------------------------------------------------------------------------- |
-| sunsynk::connection           | Transport to use: "solarman" (WiFi/LAN dongle) or "modbus_rtu" (RS485). Default "solarman".   |
+| sunsynk::connection           | "solarman" (WiFi/LAN dongle), "modbus_rtu" (RS485) or "modbus_tcp" (RS485 gateway). Default "solarman". |
+| sunsynk::phases               | 1 (single-phase, default) or 3 (three-phase).                                                |
+| sunsynk::variant              | Three-phase only: "lv" (SG04LP3/SG05LP3, default) or "hv" (SG01HP3/SG02HP3, 10 W units).     |
+| sunsynk::power_scale          | Optional override of the power register scale.                                               |
+| sunsynk::error_correction     | (solarman) Tolerate duplicate frames from newer loggers. Default true.                       |
 | sunsynk::mb_slave_id          | Modbus slave/unit id of the inverter. Default 1.                                             |
 | sunsynk::host_name            | (solarman) IP address or host name of the WiFi/LAN data logger.                              |
 | sunsynk::logger_serial        | (solarman) Serial number of the data logger (printed on the dongle).                         |
@@ -130,6 +160,62 @@ Sunsynk/Deye single-phase hybrid inverters are read locally (no cloud) over Modb
 > **Note on registers:** Sunsynk/Deye Modbus register addresses and scales vary by model and firmware. Sunalyzer ships with the de-facto-standard single-phase-hybrid map, but you should verify the values against your own inverter (run with `logging: verbose` to see every decoded value). The register map and references are documented at the top of [backend/devices/Sunsynk.py](backend/devices/Sunsynk.py).
 
 > **RS485 (modbus_rtu) and Docker:** the published image does not include `pymodbus`, so build the image locally instead of pulling it (uncomment `build: .` in your compose file), pass the serial device into the container (`devices: ["/dev/ttyUSB0:/dev/ttyUSB0"]`), and grant access to it (`group_add: ["dialout"]`). See the commented RS485 section in [templates/docker-compose.yml](templates/docker-compose.yml).
+
+#### Modbus TCP settings (Huawei, Sungrow, gateways)
+
+When `connection` is `modbus_tcp`, these settings apply to any Modbus device block:
+
+| Setting            | Description                                                                 |
+| ------------------ | --------------------------------------------------------------------------- |
+| host_name          | IP address of the dongle, inverter LAN port or RS485 gateway.               |
+| port               | TCP port. Default 502.                                                      |
+| mb_slave_id        | Modbus unit id. Default 1.                                                  |
+| connect_delay_s    | Wait after connecting before the first request. Default 1 for Huawei, else 0. |
+
+RS485 (`modbus_rtu`) uses the same `serial_port`, `baudrate`, `parity`, `stopbits` and `bytesize` settings as described for Sunsynk.
+
+#### Solis
+
+| Setting                 | Description                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| solis::connection       | "modbus_rtu" (default), "solarman" or "modbus_tcp".                             |
+| solis::phases           | 1 or 3. Single- and three-phase hybrids share the same registers.               |
+| solis::invert_grid_power | Set true if import and export appear swapped. Default false.                   |
+
+#### Huawei
+
+| Setting                 | Description                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| huawei::connection      | "modbus_tcp" (default) or "modbus_rtu".                                         |
+| huawei::phases          | "auto" (default, reads the meter type), 1 or 3.                                 |
+
+A Huawei power meter (DTSU666-H or DDSU666-H) is required for grid import/export values.
+
+#### Sungrow
+
+| Setting                 | Description                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| sungrow::connection     | "modbus_tcp" (default) or "modbus_rtu".                                         |
+| sungrow::phases         | 1 (SH-RS) or 3 (SH-RT).                                                         |
+
+#### Growatt
+
+| Setting                 | Description                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| growatt::connection     | "modbus_rtu" (default) or "modbus_tcp".                                         |
+| growatt::phases         | 1 or 3 (TL3 models).                                                            |
+
+#### GoodWe
+
+| Setting                 | Description                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| goodwe::host_name       | IP address of the WiFi/LAN communication module.                                |
+| goodwe::port            | 8899 (UDP, default) or 502 (Modbus TCP on newer modules).                       |
+| goodwe::phases          | 1 or 3.                                                                         |
+| goodwe::family          | Optional inverter family (ET, EH, BT, ES, EM, DT, D-NS, XS ...). Auto-detected. |
+| goodwe::comm_addr       | Optional Modbus address. Default: the library's per-family default.            |
+
+GoodWe grid-tie models (DT, D-NS, XS, MS) need a GoodWe smart meter for import/export values.
 
 ## Deveopment Environment
 
