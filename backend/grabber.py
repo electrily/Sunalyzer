@@ -160,6 +160,98 @@ def insert_high_res_values(
     db.execute(query)
 
 
+# Extra per-period counters (grid import, battery charge/discharge) live in
+# separate tables so the original tables and their column order stay as they
+# are. Each value has an _a (first reading of the period) and _b (latest
+# reading) column like the original tables; NULL when the device does not
+# report it.
+EXT_TABLES = {
+    "days": "ext_days",
+    "months": "ext_months",
+    "years": "ext_years",
+    "all_time": "ext_all_time",
+}
+EXT_VALUES = ("imported", "batt_charged", "batt_discharged")
+
+
+def ensure_ext_tables(db):
+    '''Creates the battery / grid import tables if missing (also in
+    databases created by older Sunalyzer versions).'''
+    columns = ", ".join(f"{v}_a REAL, {v}_b REAL" for v in EXT_VALUES)
+    for name in EXT_TABLES.values():
+        db.execute(f"CREATE TABLE IF NOT EXISTS {name} "
+                   f"(date STRING PRIMARY KEY, {columns})")
+    db.execute("CREATE TABLE IF NOT EXISTS battery_current "
+               "(date STRING PRIMARY KEY, soc REAL, power_kw REAL)")
+    db.execute("CREATE TABLE IF NOT EXISTS generator_current "
+               "(date STRING PRIMARY KEY, power_kw REAL)")
+
+
+def insert_ext_values(db, table_name, date_string, values):
+    '''Inserts/updates the extra counters for one period.
+
+    values: dict EXT_VALUES name -> lifetime counter (kWh) or None.
+    The all_time row starts at 0 like the original all_time table.'''
+    ext_table = EXT_TABLES[table_name]
+    rows = db.execute(f"SELECT date FROM {ext_table} WHERE date=?",
+                      (date_string,))
+    if not rows:
+        params = [date_string]
+        for name in EXT_VALUES:
+            value = values.get(name)
+            start = 0.0 if (table_name == "all_time" and value is not None) \
+                else value
+            params += [start, value]
+        placeholders = ", ".join("?" * len(params))
+        db.execute(f"INSERT INTO {ext_table} VALUES ({placeholders})", params)
+    else:
+        # COALESCE fills _a once a value becomes available mid-period.
+        sets = ", ".join(f"{v}_a = COALESCE({v}_a, ?), {v}_b = ?"
+                         for v in EXT_VALUES)
+        params = []
+        for name in EXT_VALUES:
+            value = values.get(name)
+            start = 0.0 if (table_name == "all_time" and value is not None) \
+                else value
+            params += [start, value]
+        db.execute(f"UPDATE {ext_table} SET {sets} WHERE date=?",
+                   params + [date_string])
+
+
+def insert_battery_minute(db, day_string, time_string, soc, power_kw):
+    '''Stores the per-minute battery values for the 24h and day charts.
+
+    battery_real_time mirrors real_time (one row per minute, last 24 h);
+    battery_high_res mirrors high_res (one JSON-ish list per day).'''
+    db.execute("CREATE TABLE IF NOT EXISTS battery_real_time "
+               "(ID INTEGER PRIMARY KEY AUTOINCREMENT, time STRING, "
+               "power_kw REAL, soc REAL)")
+    db.execute("INSERT INTO battery_real_time (time, power_kw, soc) "
+               "VALUES (?, ?, ?)", (time_string, power_kw, soc))
+    db.execute(f"DELETE FROM battery_real_time WHERE ID IN ("
+               f"SELECT ID FROM battery_real_time ORDER BY ID DESC "
+               f"LIMIT -1 OFFSET {NUM_REAL_TIME_VALUES})")
+
+    db.execute("CREATE TABLE IF NOT EXISTS battery_high_res "
+               "(date STRING PRIMARY KEY, hrvalues STRING)")
+    entry = (f"[\"{time_string}\",{round(power_kw or 0.0, 3)},"
+             f"{round(soc or 0.0, 1)}],")
+    rows = db.execute("SELECT hrvalues FROM battery_high_res WHERE date=?",
+                      (day_string,))
+    if rows:
+        db.execute("UPDATE battery_high_res SET hrvalues=? WHERE date=?",
+                   (rows[0][0] + entry, day_string))
+    else:
+        db.execute("INSERT INTO battery_high_res VALUES (?, ?)",
+                   (day_string, entry))
+
+
+def insert_battery_current(db, soc, power_kw):
+    '''Stores the latest battery state (single row).'''
+    db.execute("INSERT OR REPLACE INTO battery_current VALUES ('cur', ?, ?)",
+               (soc, power_kw))
+
+
 # Helper function to check whether the DB holds Sunalyzer's tables
 def db_is_initialised(file_name):
     '''True if the DB file exists and contains the all_time table.
@@ -298,6 +390,24 @@ def update_data(device):
         device.total_energy_consumed_kwh,
         device.total_energy_fed_in_kwh)
 
+    # Capture grid import and battery counters (if the device reports them)
+    ext_values = {
+        "imported": getattr(device, "total_energy_imported_kwh", None),
+        "batt_charged": getattr(device, "total_energy_battery_charged_kwh", None),
+        "batt_discharged": getattr(device, "total_energy_battery_discharged_kwh", None),
+    }
+    for table_name, date_value in (("days", day_string),
+                                   ("months", month_string),
+                                   ("years", year_string),
+                                   ("all_time", "all_time")):
+        insert_ext_values(db, table_name, date_value, ext_values)
+    if getattr(device, "has_battery", False):
+        insert_battery_current(db, device.battery_soc_percent,
+                               device.current_power_battery_kw)
+    if getattr(device, "current_power_generator_kw", None) is not None:
+        db.execute("INSERT OR REPLACE INTO generator_current VALUES ('cur', ?)",
+                   (device.current_power_generator_kw,))
+
     # Store the current values
     insert_current_values(
         db,
@@ -324,7 +434,12 @@ def update_data(device):
             f"PV {device.current_power_produced_kw:.2f} kW | "
             f"load {device.current_power_consumed_total_kw:.2f} kW | "
             f"grid in {device.current_power_consumed_from_grid_kw:.2f} kW | "
-            f"fed in {device.current_power_fed_in_kw:.2f} kW")
+            f"fed in {device.current_power_fed_in_kw:.2f} kW"
+            + (f" | battery {device.battery_soc_percent:.0f} % "
+               f"{device.current_power_battery_kw:+.2f} kW"
+               if getattr(device, "has_battery", False)
+               and device.battery_soc_percent is not None
+               and device.current_power_battery_kw is not None else ""))
 
         insert_real_time_values(
             db,
@@ -340,6 +455,12 @@ def update_data(device):
             device.current_power_produced_kw,
             device.current_power_consumed_total_kw,
             device.current_power_fed_in_kw)
+
+        if (getattr(device, "has_battery", False)
+                and device.current_power_battery_kw is not None):
+            insert_battery_minute(db, day_string, time_string,
+                                  device.battery_soc_percent,
+                                  device.current_power_battery_kw)
 
         real_time_seconds_counter = 60  # Reset counter to one minute
 
@@ -397,6 +518,7 @@ def main():
     if not db_is_initialised("data/db.sqlite"):
         logging.info("Grabber: Data base does not exist. Creating new one")
         create_new_db()
+    ensure_ext_tables(Database("data/db.sqlite"))
 
     # Grabber main loop
     logging.debug("Grabber: Entering main loop")

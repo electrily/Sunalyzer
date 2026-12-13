@@ -115,67 +115,22 @@
                                 <div class="card-header h5">
                                     <span id="dash_card_current">Current</span>
                                 </div>
+                                <div class="alert alert-warning small mx-3 mt-3 mb-0 py-2" id="dash_no_meter_note" style="display:none">
+                                    No grid meter: grid import, feed-in and house consumption cannot be measured.
+                                    House consumption is shown as solar production, and autarky and earnings are estimates.
+                                </div>
                                 <div class="card-body align-items-center d-flex justify-content-center">
-                                    <svg width="240" height="240" viewBox="0 0 63.5 63.5" version="1.1" id="svg5"
-                                        inkscape:version="1.2.1 (9c6d41e410, 2022-07-14, custom)"
-                                        sodipodi:docname="dashboard_info_template.svg" xml:space="preserve"
-                                        xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
-                                        xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+                                    <svg viewBox="0 0 90 90" version="1.1" id="svg5"
+                                        style="flex:1 1 100%;width:100%;max-width:340px;height:auto"
                                         xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg">
-                                        <sodipodi:namedview id="namedview7" pagecolor="#ffffff" bordercolor="#666666"
-                                            borderopacity="1.0" inkscape:showpageshadow="2" inkscape:pageopacity="0.0"
-                                            inkscape:pagecheckerboard="0" inkscape:deskcolor="#d1d1d1"
-                                            inkscape:document-units="mm" showgrid="false" inkscape:zoom="4"
-                                            inkscape:cx="87.125" inkscape:cy="116.125" inkscape:window-width="1920"
-                                            inkscape:window-height="995" inkscape:window-x="0" inkscape:window-y="0"
-                                            inkscape:window-maximized="1" inkscape:current-layer="layer1" />
-                                        <defs id="defs2" />
-                                        <g inkscape:label="Ebene 1" inkscape:groupmode="layer" id="layer1">
-                                            <circle style="fill:#8e44ad;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_grid_home_1" cx="16" cy="24" r="2" />
-                                            <circle style="fill:#2980b9;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_pv_grid_1" cx="22.68601" cy="12.483916" r="2" />
-                                            <circle style="fill:#2980b9;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_pv_grid_2" cx="28.867659" cy="12.483916" r="2" />
-                                            <circle style="fill:#2980b9;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_pv_grid_3" cx="35.011929" cy="12.483916" r="2" />
-                                            <circle style="fill:#2980b9;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_pv_grid_4" cx="41.051388" cy="12.483916" r="2" />
-                                            <circle style="fill:#8e44ad;fill-opacity:1;stroke:none;stroke-width:2.05036"
-                                                id="dot_grid_home_2" cx="19" cy="29" r="2" />
-                                            <circle
-                                                style="fill:#8e44ad;fill-opacity:1;stroke:none;stroke-width:1.82173;stroke-dasharray:none"
-                                                id="dot_grid_home_3" cx="22" cy="34" r="2" />
-                                            <circle
-                                                style="fill:#8e44ad;fill-opacity:1;stroke:none;stroke-width:1.82173;stroke-dasharray:none"
-                                                id="dot_grid_home_4" cx="25" cy="39" r="2" /><text xml:space="preserve"
-                                                style="font-style:normal;font-weight:normal;font-size:4.23333px;line-height:1.25;font-family:sans-serif;white-space:pre;inline-size:14.6602;display:inline;fill:#2980b9;fill-opacity:1;stroke:none;stroke-width:0.264583"
-                                                x="41.974358" y="8.7891254" id="txt_pv_grid"
-                                                transform="translate(-18.123958,-0.66145834)">
-                                                <tspan x="41.974358" y="8.7891254" id="tspan1285">
-                                                    <tspan style="text-align:center" id="tspan1283">1000</tspan>
-                                                </tspan>
-                                            </text><text xml:space="preserve"
-                                                style="font-style:normal;font-weight:normal;font-size:4.23333px;line-height:1.25;font-family:sans-serif;fill:#8e44ad;fill-opacity:1;stroke:none;stroke-width:0.264583"
-                                                x="3.523174" y="39.406162" id="txt_grid_home">
-                                                <tspan sodipodi:role="line" x="13.523174" y="39.406162"
-                                                    style="font-size:4.23333px;text-align:end;text-anchor:end;fill:#8e44ad;fill-opacity:1;stroke-width:0.264583"
-                                                    id="tspan8210">2000</tspan>
-                                            </text><text xml:space="preserve"
-                                                style="font-style:normal;font-weight:normal;font-size:4.23333px;line-height:1.25;font-family:sans-serif;fill:#e67e22;fill-opacity:1;stroke:none;stroke-width:0.264583"
-                                                x="44.989857" y="39.406071" id="txt_pv_home">
-                                                <tspan sodipodi:role="line" x="44.989857" y="39.406071"
-                                                    style="font-size:4.23333px;text-align:start;text-anchor:start;fill:#e67e22;fill-opacity:1;stroke-width:0.264583"
-                                                    id="tspan8208">3000</tspan>
-                                            </text>
-                                            <circle style="fill:#e67e22;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_pv_home_1" cx="47" cy="24" r="2" />
-                                            <circle style="fill:#e67e22;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_pv_home_2" cx="44" cy="29" r="2" />
-                                            <circle style="fill:#e67e22;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_pv_home_3" cx="41" cy="34" r="2" />
-                                            <circle style="fill:#e67e22;fill-opacity:1;stroke:none;stroke-width:3.07539"
-                                                id="dot_pv_home_4" cx="38" cy="39" r="2" />
+                                        <!-- Power flow graphic: PV, grid, battery and house all connect through the
+                                             inverter. Connection lines, flow dots and watt labels are created by
+                                             js/info_graphic.js. The battery parts are hidden when there is no
+                                             battery, and the viewBox then shrinks to 90 x 53. -->
+                                        <g id="layer1">
+                                            <g id="ig_flows"></g>
+                                            <!-- Solar panels (top) -->
+                                            <g id="ig_node_pv" transform="translate(-14.625,-4) scale(1.125)"><title>Solar</title>
                                             <g id="g3651" transform="matrix(0.031552,0,0,0.031552,44.9506,4)">
                                                 <path style="fill:#e67e22;fill-opacity:0.68000001"
                                                     d="M 508,254 C 508,394.4 394.4,508 254,508 113.6,508 0,394.4 0,254 0,113.6 113.6,0 254,0 c 110.8,0 204.8,70.8 239.6,169.6 7.6,21.2 12,43.6 13.6,66.8 0.8,6 0.8,11.6 0.8,17.6 z"
@@ -784,111 +739,9 @@
                                                 <g id="g3431">
                                                 </g>
                                             </g>
-                                            <g id="g4654"
-                                                transform="matrix(0.03609743,0,0,0.03609743,22.679912,40.699697)">
-                                                <g id="g4494">
-                                                    <polygon style="fill:#207700"
-                                                        points="92.8,282.4 104.8,288.8 104.8,356 92.8,362.4 80.8,356 80.8,288.8 "
-                                                        id="polygon4490" />
-                                                    <polygon style="fill:#207700"
-                                                        points="44.8,282.4 56.8,288.8 56.8,356 44.8,362.4 32.8,356 32.8,288.8 "
-                                                        id="polygon4492" />
-                                                </g>
-                                                <rect x="40.799999" y="305.60001" style="fill:#239b02" width="56"
-                                                    height="16" id="rect4496" />
-                                                <g id="g4502">
-                                                    <polygon style="fill:#207700"
-                                                        points="452.8,282.4 464.8,288.8 464.8,356 452.8,362.4 440.8,356 440.8,288.8 "
-                                                        id="polygon4498" />
-                                                    <polygon style="fill:#207700"
-                                                        points="404.8,282.4 416.8,288.8 416.8,356 404.8,362.4 392.8,356 392.8,288.8 "
-                                                        id="polygon4500" />
-                                                </g>
-                                                <g id="g4508">
-                                                    <rect x="400.79999" y="305.60001" style="fill:#239b02" width="56"
-                                                        height="16" id="rect4504" />
-                                                    <path style="fill:#239b02"
-                                                        d="m 25.6,345.6 c 34.4,88 120.8,152 222.4,152 101.6,0 188,-64 222.4,-152 z"
-                                                        id="path4506" />
-                                                </g>
-                                                <rect x="120.8" y="177.60001" style="fill:#dddac3" width="256"
-                                                    height="168" id="rect4510" />
-                                                <polyline style="fill:#c9c5ad"
-                                                    points="120.8,177.6 376.8,177.6 376.8,345.6 " id="polyline4512" />
-                                                <path style="fill:#fca12a"
-                                                    d="M 232.8,337.6 V 220 c 0,-5.6 -2.4,-10.4 -8,-10.4 h -59.2 c -5.6,0 -12.8,4.8 -12.8,10.4 v 117.6 z"
-                                                    id="path4514" />
-                                                <path style="fill:#e58613"
-                                                    d="M 232.8,281.6 V 220 c 0,-5.6 -2.4,-10.4 -8,-10.4 h -59.2 c -5.6,0 -12.8,4.8 -12.8,10.4"
-                                                    id="path4516" />
-                                                <circle style="fill:#db5435" cx="214.39999" cy="274.39999" r="10.4"
-                                                    id="circle4518" />
-                                                <path style="fill:#c43d27"
-                                                    d="m 221.6,267.2 c 4,4 4,10.4 0,14.4 -4,4 -10.4,4 -14.4,0"
-                                                    id="path4520" />
-                                                <path style="fill:#008aaa"
-                                                    d="m 304.8,241.6 h 32 V 220 c 0,-5.6 -5.6,-10.4 -10.4,-10.4 h -21.6 z"
-                                                    id="path4522" />
-                                                <path style="fill:#00a1ad"
-                                                    d="m 288.8,241.6 v -32 h -22.4 c -5.6,0 -9.6,4.8 -9.6,10.4 v 21.6 z"
-                                                    id="path4524" />
-                                                <path style="fill:#008aaa"
-                                                    d="m 288.8,257.6 h -32 V 280 c 0,5.6 4,9.6 9.6,9.6 h 22.4 z"
-                                                    id="path4526" />
-                                                <path style="fill:#00a1ad"
-                                                    d="m 304.8,257.6 v 32 h 21.6 c 5.6,0 10.4,-4 10.4,-9.6 v -22.4 z"
-                                                    id="path4528" />
-                                                <polygon style="fill:#c43d27" points="248,44 77.6,177.6 418.4,177.6 "
-                                                    id="polygon4530" />
-                                                <polygon style="fill:#aa1e0f" points="248,44 160.8,177.6 418.4,177.6 "
-                                                    id="polygon4532" />
-                                                <path style="fill:#207700"
-                                                    d="m 435.2,406.4 -60,-60.8 h -252.8 -1.6 l 150.4,151.2 c 66.4,-7.2 124.8,-40.8 164,-90.4 z"
-                                                    id="path4534" />
-                                                <g id="g4540">
-                                                    <polygon style="fill:#c43d27"
-                                                        points="139.2,129.6 128.8,137.6 367.2,137.6 356.8,129.6 "
-                                                        id="polygon4536" />
-                                                    <polygon style="fill:#c43d27"
-                                                        points="190.4,89.6 180,97.6 316,97.6 305.6,89.6 "
-                                                        id="polygon4538" />
-                                                </g>
-                                                <g id="g4552">
-
-
-
-                                                </g>
-                                                <g id="g4566">
-                                                </g>
-                                                <g id="g4568">
-                                                </g>
-                                                <g id="g4570">
-                                                </g>
-                                                <g id="g4572">
-                                                </g>
-                                                <g id="g4574">
-                                                </g>
-                                                <g id="g4576">
-                                                </g>
-                                                <g id="g4578">
-                                                </g>
-                                                <g id="g4580">
-                                                </g>
-                                                <g id="g4582">
-                                                </g>
-                                                <g id="g4584">
-                                                </g>
-                                                <g id="g4586">
-                                                </g>
-                                                <g id="g4588">
-                                                </g>
-                                                <g id="g4590">
-                                                </g>
-                                                <g id="g4592">
-                                                </g>
-                                                <g id="g4594">
-                                                </g>
                                             </g>
+                                            <!-- Grid (left) -->
+                                            <g id="ig_node_grid" transform="translate(-1.9497,29.7396) scale(1.0651)"><title>Grid</title>
                                             <g id="g5647" transform="matrix(0.03323098,0,0,0.03323098,2.3173897,4)">
                                                 <circle style="fill:#8e44ad;fill-opacity:0.68421054" cx="254" cy="254"
                                                     r="254" id="circle5489" />
@@ -1023,6 +876,145 @@
                                                 <g id="g5589">
                                                 </g>
                                             </g>
+                                            </g>
+                                            <!-- House (right) -->
+                                            <g id="ig_node_house" transform="translate(45.757,-12.428) scale(1.0976)"><title>Home</title>
+                                            <g id="g4654"
+                                                transform="matrix(0.03609743,0,0,0.03609743,22.679912,40.699697)">
+                                                <g id="g4494">
+                                                    <polygon style="fill:#207700"
+                                                        points="92.8,282.4 104.8,288.8 104.8,356 92.8,362.4 80.8,356 80.8,288.8 "
+                                                        id="polygon4490" />
+                                                    <polygon style="fill:#207700"
+                                                        points="44.8,282.4 56.8,288.8 56.8,356 44.8,362.4 32.8,356 32.8,288.8 "
+                                                        id="polygon4492" />
+                                                </g>
+                                                <rect x="40.799999" y="305.60001" style="fill:#239b02" width="56"
+                                                    height="16" id="rect4496" />
+                                                <g id="g4502">
+                                                    <polygon style="fill:#207700"
+                                                        points="452.8,282.4 464.8,288.8 464.8,356 452.8,362.4 440.8,356 440.8,288.8 "
+                                                        id="polygon4498" />
+                                                    <polygon style="fill:#207700"
+                                                        points="404.8,282.4 416.8,288.8 416.8,356 404.8,362.4 392.8,356 392.8,288.8 "
+                                                        id="polygon4500" />
+                                                </g>
+                                                <g id="g4508">
+                                                    <rect x="400.79999" y="305.60001" style="fill:#239b02" width="56"
+                                                        height="16" id="rect4504" />
+                                                    <path style="fill:#239b02"
+                                                        d="m 25.6,345.6 c 34.4,88 120.8,152 222.4,152 101.6,0 188,-64 222.4,-152 z"
+                                                        id="path4506" />
+                                                </g>
+                                                <rect x="120.8" y="177.60001" style="fill:#dddac3" width="256"
+                                                    height="168" id="rect4510" />
+                                                <polyline style="fill:#c9c5ad"
+                                                    points="120.8,177.6 376.8,177.6 376.8,345.6 " id="polyline4512" />
+                                                <path style="fill:#fca12a"
+                                                    d="M 232.8,337.6 V 220 c 0,-5.6 -2.4,-10.4 -8,-10.4 h -59.2 c -5.6,0 -12.8,4.8 -12.8,10.4 v 117.6 z"
+                                                    id="path4514" />
+                                                <path style="fill:#e58613"
+                                                    d="M 232.8,281.6 V 220 c 0,-5.6 -2.4,-10.4 -8,-10.4 h -59.2 c -5.6,0 -12.8,4.8 -12.8,10.4"
+                                                    id="path4516" />
+                                                <circle style="fill:#db5435" cx="214.39999" cy="274.39999" r="10.4"
+                                                    id="circle4518" />
+                                                <path style="fill:#c43d27"
+                                                    d="m 221.6,267.2 c 4,4 4,10.4 0,14.4 -4,4 -10.4,4 -14.4,0"
+                                                    id="path4520" />
+                                                <path style="fill:#008aaa"
+                                                    d="m 304.8,241.6 h 32 V 220 c 0,-5.6 -5.6,-10.4 -10.4,-10.4 h -21.6 z"
+                                                    id="path4522" />
+                                                <path style="fill:#00a1ad"
+                                                    d="m 288.8,241.6 v -32 h -22.4 c -5.6,0 -9.6,4.8 -9.6,10.4 v 21.6 z"
+                                                    id="path4524" />
+                                                <path style="fill:#008aaa"
+                                                    d="m 288.8,257.6 h -32 V 280 c 0,5.6 4,9.6 9.6,9.6 h 22.4 z"
+                                                    id="path4526" />
+                                                <path style="fill:#00a1ad"
+                                                    d="m 304.8,257.6 v 32 h 21.6 c 5.6,0 10.4,-4 10.4,-9.6 v -22.4 z"
+                                                    id="path4528" />
+                                                <polygon style="fill:#c43d27" points="248,44 77.6,177.6 418.4,177.6 "
+                                                    id="polygon4530" />
+                                                <polygon style="fill:#aa1e0f" points="248,44 160.8,177.6 418.4,177.6 "
+                                                    id="polygon4532" />
+                                                <path style="fill:#207700"
+                                                    d="m 435.2,406.4 -60,-60.8 h -252.8 -1.6 l 150.4,151.2 c 66.4,-7.2 124.8,-40.8 164,-90.4 z"
+                                                    id="path4534" />
+                                                <g id="g4540">
+                                                    <polygon style="fill:#c43d27"
+                                                        points="139.2,129.6 128.8,137.6 367.2,137.6 356.8,129.6 "
+                                                        id="polygon4536" />
+                                                    <polygon style="fill:#c43d27"
+                                                        points="190.4,89.6 180,97.6 316,97.6 305.6,89.6 "
+                                                        id="polygon4538" />
+                                                </g>
+                                                <g id="g4552">
+
+
+
+                                                </g>
+                                                <g id="g4566">
+                                                </g>
+                                                <g id="g4568">
+                                                </g>
+                                                <g id="g4570">
+                                                </g>
+                                                <g id="g4572">
+                                                </g>
+                                                <g id="g4574">
+                                                </g>
+                                                <g id="g4576">
+                                                </g>
+                                                <g id="g4578">
+                                                </g>
+                                                <g id="g4580">
+                                                </g>
+                                                <g id="g4582">
+                                                </g>
+                                                <g id="g4584">
+                                                </g>
+                                                <g id="g4586">
+                                                </g>
+                                                <g id="g4588">
+                                                </g>
+                                                <g id="g4590">
+                                                </g>
+                                                <g id="g4592">
+                                                </g>
+                                                <g id="g4594">
+                                                </g>
+                                            </g>
+                                            </g>
+                                            <!-- Generator: left (off-grid, in place of the grid) or bottom-left
+                                                 (alongside the grid); positioned by js/info_graphic.js -->
+                                            <g id="ig_node_generator" style="display:none"><title>Generator</title>
+                                                <circle cx="0" cy="0" r="8.5" style="fill:#9a7d0a" />
+                                                <rect x="-5.4" y="-3.4" width="10.8" height="6.6" rx="1.1" style="fill:#f4f6f7" />
+                                                <rect x="-4.4" y="-5.2" width="2.4" height="1.9" rx="0.3" style="fill:#f4f6f7" />
+                                                <rect x="-4" y="3.2" width="1.8" height="1.6" style="fill:#2c3e50" />
+                                                <rect x="2.2" y="3.2" width="1.8" height="1.6" style="fill:#2c3e50" />
+                                                <path d="M 0.8,-2.8 L -1.8,0.5 H 0.1 L -0.9,2.8 L 2,-0.6 H 0.3 Z"
+                                                    style="fill:#f1c40f;stroke:#9a7d0a;stroke-width:0.3" />
+                                            </g>
+                                            <!-- Inverter (centre) -->
+                                            <g id="ig_node_inverter"><title>Inverter</title>
+                                                <rect x="36" y="35" width="18" height="16" rx="2.2" style="fill:#5d6d7e" />
+                                                <rect x="38.3" y="37.3" width="13.4" height="5.4" rx="0.8" style="fill:#d6eaf8" />
+                                                <text x="45" y="41.2" style="font-size:2.6px;font-family:sans-serif;text-anchor:middle;fill:#2c3e50;font-weight:bold">DC/AC</text>
+                                                <path d="M 38.8,47.2 q 1.55,-3 3.1,0 t 3.1,0 t 3.1,0 t 3.1,0"
+                                                    style="fill:none;stroke:#f7dc6f;stroke-width:0.9;stroke-linecap:round" />
+                                            </g>
+                                            <!-- Battery (bottom) -->
+                                            <g id="battery_node" style="display:none"><title>Battery</title>
+                                                <rect id="batt_body" x="37.2" y="70" width="15.2" height="10" rx="1.6"
+                                                    style="fill:#ecf0f1;stroke:#7f8c8d;stroke-width:0.8" />
+                                                <rect id="batt_cap" x="52.4" y="72.8" width="1.6" height="4.4" rx="0.5" style="fill:#7f8c8d" />
+                                                <rect id="batt_level" x="38.1" y="70.9" width="0" height="8.2" rx="1" style="fill:#27ae60" />
+                                                <text id="txt_batt_soc" x="44.8" y="76.5"
+                                                    style="font-size:3.8px;font-family:sans-serif;text-anchor:middle;fill:#2c3e50;font-weight:bold">0%</text>
+                                                <text id="txt_batt_state" x="45.4" y="87.5"
+                                                    style="font-size:3.4px;font-family:sans-serif;text-anchor:middle;fill:#7f8c8d"></text>
+                                            </g>
                                         </g>
                                     </svg>
 
@@ -1051,10 +1043,22 @@
                                                 <td style="text-align:right" id="dash_today_consumed">0.0</td>
                                                 <td>Wh</td>
                                             </tr>
-                                            <tr>
+                                            <tr id="dash_row_today_fed_in">
                                                 <td><i class="fas fa-plug-circle-bolt me-1"></i></td>
                                                 <td id="dash_text_today_fed_in">Fed in</td>
                                                 <td style="text-align:right" id="dash_today_fed_in">0.0</td>
+                                                <td>Wh</td>
+                                            </tr>
+                                            <tr id="dash_row_today_batt_charged" class="d-none">
+                                                <td><i class="fas fa-battery-full me-1"></i></td>
+                                                <td id="dash_text_today_batt_charged">Battery charged</td>
+                                                <td style="text-align:right" id="dash_today_batt_charged">0.0</td>
+                                                <td>Wh</td>
+                                            </tr>
+                                            <tr id="dash_row_today_batt_discharged" class="d-none">
+                                                <td><i class="fas fa-battery-quarter me-1"></i></td>
+                                                <td id="dash_text_today_batt_discharged">Battery discharged</td>
+                                                <td style="text-align:right" id="dash_today_batt_discharged">0.0</td>
                                                 <td>Wh</td>
                                             </tr>
                                             <tr>
@@ -1096,10 +1100,22 @@
                                                 <td style="text-align:right" id="dash_all_time_consumed">0.0</td>
                                                 <td>kWh</td>
                                             </tr>
-                                            <tr>
+                                            <tr id="dash_row_all_time_fed_in">
                                                 <td><i class="fas fa-plug-circle-bolt me-1"></i></td>
                                                 <td id="dash_text_all_time_fed_in">Fed in</td>
                                                 <td style="text-align:right" id="dash_all_time_fed_in">0.0</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr id="dash_row_all_time_batt_charged" class="d-none">
+                                                <td><i class="fas fa-battery-full me-1"></i></td>
+                                                <td id="dash_text_all_time_batt_charged">Battery charged</td>
+                                                <td style="text-align:right" id="dash_all_time_batt_charged">0.0</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr id="dash_row_all_time_batt_discharged" class="d-none">
+                                                <td><i class="fas fa-battery-quarter me-1"></i></td>
+                                                <td id="dash_text_all_time_batt_discharged">Battery discharged</td>
+                                                <td style="text-align:right" id="dash_all_time_batt_discharged">0.0</td>
                                                 <td>kWh</td>
                                             </tr>
                                             <tr>
@@ -1120,6 +1136,49 @@
                             </div>
                         </div>
 
+
+                        <!-- Column Battery (shown only when the device reports a battery) -->
+                        <div class="col-xl-6 col-xxl-3 d-none" id="dash_col_battery">
+                            <div class="card mb-4">
+                                <div class="card-header h5">
+                                    <span id="dash_card_battery">Battery</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="progress mb-3" style="height: 1.5rem;">
+                                        <div class="progress-bar bg-success" id="dash_battery_soc_bar" role="progressbar"
+                                            style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0 %</div>
+                                    </div>
+                                    <table class="table table-borderless">
+                                        <tbody>
+                                            <tr>
+                                                <td><i class="fas fa-battery-half me-1"></i></td>
+                                                <td id="dash_text_battery_soc">State of charge</td>
+                                                <td style="text-align:right" id="dash_battery_soc">0</td>
+                                                <td>%</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-bolt me-1"></i></td>
+                                                <td id="dash_battery_state">Idle</td>
+                                                <td style="text-align:right" id="dash_battery_power">0</td>
+                                                <td>W</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-arrow-down me-1"></i></td>
+                                                <td id="dash_text_battery_charged_today">Charged today</td>
+                                                <td style="text-align:right" id="dash_battery_charged_today">0</td>
+                                                <td>Wh</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-arrow-up me-1"></i></td>
+                                                <td id="dash_text_battery_discharged_today">Discharged today</td>
+                                                <td style="text-align:right" id="dash_battery_discharged_today">0</td>
+                                                <td>Wh</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="row row-cols-1">
@@ -1228,6 +1287,51 @@
                                                 <td id="statistics_text_avg_daily_prod">Average daily production</td>
                                                 <td style="text-align:right" id="statistics_value_avg_daily_prod">0.0
                                                 </td>
+                                                <td>kWh</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Column Battery (hidden without battery data) -->
+                        <div class="col-xl-6" id="stats_col_battery" style="display:none">
+                            <div class="card mb-4">
+                                <div class="card-header h5">
+                                    <span id="stats_card_battery">Battery</span>
+                                </div>
+                                <div class="card-body">
+                                    <table class="table table-borderless">
+                                        <tbody>
+                                            <tr>
+                                                <td><i class="fas fa-battery-full me-1"></i></td>
+                                                <td id="statistics_text_batt_charged">Total charged</td>
+                                                <td style="text-align:right" id="statistics_value_batt_charged">...</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-battery-quarter me-1"></i></td>
+                                                <td id="statistics_text_batt_discharged">Total discharged</td>
+                                                <td style="text-align:right" id="statistics_value_batt_discharged">...</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-rotate me-1"></i></td>
+                                                <td id="statistics_text_batt_ratio">Discharged / charged</td>
+                                                <td style="text-align:right" id="statistics_value_batt_ratio">...</td>
+                                                <td>%</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-calendar-day me-1"></i></td>
+                                                <td id="statistics_text_batt_avg_daily">Average daily discharge</td>
+                                                <td style="text-align:right" id="statistics_value_batt_avg_daily">...</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-trophy me-1"></i></td>
+                                                <td id="statistics_text_batt_best_day">Highest daily discharge</td>
+                                                <td style="text-align:right" id="statistics_value_batt_best_day">...</td>
                                                 <td>kWh</td>
                                             </tr>
                                         </tbody>
@@ -1421,6 +1525,37 @@
                                     </div>
                                 </div>
 
+                                <!-- Card Battery (hidden without battery data) -->
+                                <div class="card mb-4" id="history_card_battery_container" style="display:none">
+                                    <div class="card-header h5">
+                                        <span id="history_card_battery">Battery</span>
+                                    </div>
+                                    <div class="card-body">
+                                        <table class="table table-borderless">
+                                            <tbody>
+                                                <tr>
+                                                    <td><i class="fas fa-battery-full me-1"></i></td>
+                                                    <td id="history_text_batt_charged">Charged</td>
+                                                    <td style="text-align:right" id="history_stat_batt_charged">0.0</td>
+                                                    <td>kWh</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><i class="fas fa-battery-quarter me-1"></i></td>
+                                                    <td id="history_text_batt_discharged">Discharged</td>
+                                                    <td style="text-align:right" id="history_stat_batt_discharged">0.0</td>
+                                                    <td>kWh</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><i class="fas fa-rotate me-1"></i></td>
+                                                    <td id="history_text_batt_efficiency">Discharged / charged</td>
+                                                    <td style="text-align:right" id="history_stat_batt_efficiency">-</td>
+                                                    <td>%</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
                                 <!-- Card Earnings -->
                                 <div class="card mb-4">
                                     <div class="card-header h5">
@@ -1479,6 +1614,18 @@
                                         </div>
                                         <div class="card-body">
                                             <canvas id="chart_history_details_consumption" height="250"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Battery graph: charged / discharged per period (hidden without data) -->
+                                <div class="col-sm" id="history_card_graph_battery" style="display:none">
+                                    <div class="card mb-4">
+                                        <div class="card-header h5">
+                                            <span id="history_card_graph_battery_text">Battery</span>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="chart_history_details_battery" height="250"></canvas>
                                         </div>
                                     </div>
                                 </div>

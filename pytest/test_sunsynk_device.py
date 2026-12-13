@@ -47,6 +47,11 @@ _BASE_ENERGY_REGISTERS = {
     96: 1000, 97: 0,   # Total PV production -> 100.0 kWh
     81: 500, 82: 0,    # Total grid export   ->  50.0 kWh
     85: 2000, 86: 0,   # Total load          -> 200.0 kWh
+    78: 300, 80: 0,    # Total grid import   ->  30.0 kWh (high word at 80)
+    72: 0, 73: 0,      # Total battery charge
+    74: 0, 75: 0,      # Total battery discharge
+    184: 0,            # Battery SoC
+    190: 0,            # Battery power
 }
 
 

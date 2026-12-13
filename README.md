@@ -99,7 +99,7 @@ Sunalyzer/local_testing/run-local.sh
 That one script does everything and can be started from any folder:
 
 1. Creates a Python environment in `.venv` and installs the requirements (first run, or when `requirements.txt` changes).
-2. On the first run, creates `data/config.yml` by asking a few questions: inverter type, the date the system started producing, your electricity prices and time zone. For Deye, Sunsynk and Solis with a Solarman WiFi/LAN dongle, it finds the dongle on the network, fills in its IP address and logger serial, and for Deye/Sunsynk detects single- or three-phase and LV/HV from the inverter. Other inverter types get a note on which settings to fill in.
+2. On the first run, creates `data/config.yml` by asking a few questions: inverter type, system type (on-grid, hybrid with battery, or off-grid), the date the system started producing, your electricity prices (enter 0 for export revenue if you are not paid for feed-in) and time zone. For Deye, Sunsynk and Solis with a Solarman WiFi/LAN dongle, it finds the dongle on the network, fills in its IP address and logger serial, and for Deye/Sunsynk detects single- or three-phase and LV/HV from the inverter. Other inverter types get a note on which settings to fill in.
 3. On later runs, finds the dongle again and updates its IP address in `data/config.yml` if the router gave it a new one. Nothing else in the config is changed.
 4. Reads the inverter once and prints the values (the probe), and stops with an explanation if it can't.
 5. Starts the backend (grabber) and frontend (web server), and shows the grabber log from its first line in the same terminal, with one reading (PV, load, grid, feed-in) logged per minute.
@@ -198,6 +198,28 @@ Sunsynk/Deye/Sol-Ark hybrid inverters (single- and three-phase) are read locally
 > **Note on registers:** Sunsynk/Deye Modbus register addresses and scales vary by model and firmware. Sunalyzer ships with the de-facto-standard single-phase-hybrid map, but you should verify the values against your own inverter (run with `logging: verbose` to see every decoded value). The register map and references are documented at the top of [backend/devices/Sunsynk.py](backend/devices/Sunsynk.py).
 
 > **RS485 (modbus_rtu) and Docker:** the published image does not include `pymodbus`, so build the image locally instead of pulling it (uncomment `build: .` in your compose file), pass the serial device into the container (`devices: ["/dev/ttyUSB0:/dev/ttyUSB0"]`), and grant access to it (`group_add: ["dialout"]`). See the commented RS485 section in [templates/docker-compose.yml](templates/docker-compose.yml).
+
+#### Battery, hybrid and off-grid systems
+
+| Setting                       | Description                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| device:system                 | "auto" (default), "on_grid", "hybrid" or "off_grid". Auto picks hybrid when the device reports a battery. |
+| sunsynk::has_battery          | Deye/Sunsynk only. Default true; set false for a hybrid without a battery connected.              |
+| device:generator              | true if a generator is connected to the inverter (default false). Deye/Sunsynk read its power from the GEN port; the dashboard shows it in the power-flow diagram. |
+| device:grid_meter             | Set false when there is no grid/smart meter or CT clamp. The dashboard then notes that grid import, feed-in and house consumption are estimates. Fronius uses `fronius:has_meter` instead. |
+
+When the inverter reports a battery and its grid import counter (currently Deye/Sunsynk), Sunalyzer:
+
+* shows the battery wherever energy flows are shown:
+  * **Dashboard → Current**: a power-flow diagram with the inverter in the middle and solar panels, grid, battery and house connected to it. Every connection shows the direction of the power with moving dots and the power in watts (grid import purple, export blue, battery charging green, discharging red). The battery shows its state of charge and Charging / Discharging / Idle; without a battery it is left out. Off-grid the grid is left out, and a generator (`device:generator`) is shown in its place; alongside a grid the generator sits bottom-left. Without a grid meter the grid connection reads "no meter" and a note explains that the figures are estimates;
+  * **Dashboard → Today / All Time**: battery charged and discharged rows, plus a **Battery** card (state of charge, charging/discharging power, today's totals);
+  * **Last 24 hours** and **Course of the day** charts: battery power (above zero charging, below zero discharging) and state of charge on a second axis;
+  * **History**: a Battery card per day/month/year (charged, discharged, discharged/charged ratio) and a charged/discharged bar chart;
+  * **Statistics**: lifetime charged and discharged, ratio, average and highest daily discharge;
+* uses the **measured grid import** for autarky, history charts and savings, instead of estimating it as consumption − (production − feed-in). The estimate is wrong with a battery, because energy stored in the battery during the day and used at night would look like grid import;
+* keeps the battery and import counters in separate tables, so existing databases keep working unchanged and gain the new values from the first run of this version.
+
+With `system: off_grid`, feed-in and grid import are treated as zero, the dashboard hides the feed-in rows, and savings value all self-supplied energy at `price_per_grid_kwh`.
 
 #### Modbus TCP settings (Huawei, Sungrow, gateways)
 

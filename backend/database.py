@@ -16,11 +16,14 @@ class Database:
         self.cursor = self.connection.cursor()
 
     def close(self):
-        '''Closes the data base.'''
+        '''Closes the data base (safe to call more than once).'''
+        if self.connection is None:
+            return
         self.connection.commit()
         self.connection.close()
+        self.connection = None
 
-    def execute(self, query):
+    def execute(self, query, params=()):
         '''Executes a query and returns resulting rows.'''
-        self.cursor.execute(query)
+        self.cursor.execute(query, params)
         return self.cursor.fetchall()

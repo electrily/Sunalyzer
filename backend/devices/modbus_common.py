@@ -204,12 +204,15 @@ class Reg:
     '''
 
     def __init__(self, address, kind='u16', scale=1.0, table=HOLDING,
-                 word_order='big'):
+                 word_order='big', high_address=None):
         self.address = address
         self.kind = kind
         self.scale = scale
         self.table = table
         self.word_order = word_order
+        # For 32-bit values whose words are not adjacent (e.g. Deye
+        # single-phase grid import: low word 78, high word 80).
+        self.high_address = high_address
 
     @property
     def count(self):
@@ -229,10 +232,14 @@ class Reg:
         return raw * self.scale
 
     def read(self, transport):
-        if self.table == INPUT:
-            words = transport.read_input_registers(self.address, self.count)
+        read = (transport.read_input_registers if self.table == INPUT
+                else transport.read_holding_registers)
+        if self.high_address is not None:
+            low = read(self.address, 1)[0]
+            high = read(self.high_address, 1)[0]
+            words = [high, low] if self.word_order == 'big' else [low, high]
         else:
-            words = transport.read_holding_registers(self.address, self.count)
+            words = read(self.address, self.count)
         return self.decode(words)
 
 
@@ -257,10 +264,31 @@ DATA_FIELDS = (
 )
 
 
+# Optional values: None when the device does not report them.
+#   battery_soc_percent                  state of charge, %
+#   current_power_battery_kw             + charging / - discharging
+#   total_energy_battery_charged_kwh     lifetime energy into the battery
+#   total_energy_battery_discharged_kwh  lifetime energy out of the battery
+#   total_energy_imported_kwh            lifetime energy bought from the grid
+#   current_power_generator_kw           power supplied by a generator
+OPTIONAL_FIELDS = (
+    'battery_soc_percent',
+    'current_power_battery_kw',
+    'total_energy_battery_charged_kwh',
+    'total_energy_battery_discharged_kwh',
+    'total_energy_imported_kwh',
+    'current_power_generator_kw',
+)
+
+
 def init_data(device):
-    '''Initialises every value Sunalyzer reads from a device with 0.'''
+    '''Initialises the values Sunalyzer reads from a device.'''
     for name in DATA_FIELDS:
         setattr(device, name, 0.0)
+    for name in OPTIONAL_FIELDS:
+        setattr(device, name, None)
+    if not hasattr(device, 'has_battery'):
+        device.has_battery = False
 
 
 def apply_readings(device, name, *,
@@ -270,7 +298,12 @@ def apply_readings(device, name, *,
                    grid_power_w,
                    total_consumed_kwh=None,
                    total_imported_kwh=None,
-                   load_power_w=None):
+                   load_power_w=None,
+                   battery_power_w=None,
+                   battery_soc_percent=None,
+                   total_battery_charged_kwh=None,
+                   total_battery_discharged_kwh=None,
+                   generator_power_w=None):
     '''Maps raw readings onto Sunalyzer's data model.
 
     grid_power_w is signed: positive = importing from the grid,
@@ -278,7 +311,19 @@ def apply_readings(device, name, *,
     directly (hybrids with a battery), pass load_power_w; otherwise it is
     derived from PV and grid power. Likewise total_consumed_kwh is derived
     from imported + produced - fed in when not reported directly.
+
+    Battery values are optional. battery_power_w is signed:
+    positive = charging, negative = discharging.
     '''
+    device.total_energy_imported_kwh = total_imported_kwh
+    device.battery_soc_percent = battery_soc_percent
+    device.current_power_battery_kw = (
+        None if battery_power_w is None else battery_power_w * 0.001)
+    device.total_energy_battery_charged_kwh = total_battery_charged_kwh
+    device.total_energy_battery_discharged_kwh = total_battery_discharged_kwh
+    device.current_power_generator_kw = (
+        None if generator_power_w is None else max(generator_power_w, 0.0) * 0.001)
+
     if total_consumed_kwh is None:
         if total_imported_kwh is None:
             raise ValueError("need total_consumed_kwh or total_imported_kwh")
@@ -304,7 +349,12 @@ def apply_readings(device, name, *,
                       f" - Current feed-in: {fed_in_kw} kW\n"
                       f" - Current consumption from grid: {from_grid_kw} kW\n"
                       f" - Current consumption from PV: {from_pv_kw} kW\n"
-                      f" - Current total consumption: {total_kw} kW")
+                      f" - Current total consumption: {total_kw} kW\n"
+                      f" - Battery: {battery_soc_percent} %, "
+                      f"{battery_power_w} W (+ charging), "
+                      f"charged {total_battery_charged_kwh} kWh, "
+                      f"discharged {total_battery_discharged_kwh} kWh\n"
+                      f" - Total imported: {total_imported_kwh} kWh")
 
     device.total_energy_produced_kwh = total_produced_kwh
     device.total_energy_consumed_kwh = total_consumed_kwh
@@ -330,6 +380,8 @@ class ModbusInverter:
 
     def __init__(self, config):
         self.cfg = config.config_data[self.CONFIG_KEY]
+        # General settings (device:system, device:generator, ...)
+        self.device_cfg = config.config_data.get('device') or {}
         self.configure(self.cfg)
         self.transport = make_transport(
             self.cfg, self.TRANSPORTS, self.DEFAULT_CONNECTION, self.NAME)

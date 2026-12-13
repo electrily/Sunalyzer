@@ -52,13 +52,16 @@ def test_wizard_creates_deye_config(monkeypatch, tmp_path):
     logger = {'ip': '192.168.8.148', 'serial': 3112750470, 'mac': 'x'}
     monkeypatch.setattr(setup, 'find_loggers', lambda: [logger])
     monkeypatch.setattr(setup, 'detect_deye_model', lambda lg: (3, 'lv'))
-    answers = iter(['Deye', '2024-11-01', '45.5', '27', 'Asia/Colombo'])
+    answers = iter(['Deye', '', 'no', '', '2024-11-01', '45.5', '27', 'Asia/Colombo'])
     monkeypatch.setattr(builtins, 'input', lambda prompt: next(answers))
 
     setup.wizard()
 
     data = yaml.safe_load(path.read_text())
     assert data['device']['type'] == 'Deye'
+    assert data['device']['system'] == 'hybrid'      # default for Deye
+    assert data['device']['generator'] is False
+    assert 'grid_meter' not in data['device']         # meter: default yes
     assert str(data['device']['start_date']) == '2024-11-01'
     assert data['deye']['host_name'] == '192.168.8.148'
     assert data['deye']['logger_serial'] == 3112750470
@@ -98,3 +101,28 @@ def test_refresh_leaves_config_alone_when_logger_missing(monkeypatch, tmp_path):
     setup.refresh()
 
     assert path.read_text() == text
+
+
+def test_wizard_system_type_for_other_brands(monkeypatch, tmp_path):
+    path = _use_tmp_config(monkeypatch, tmp_path)
+    answers = iter(['Huawei', 'off-grid', 'yes', '2024-01-01', '0.3', '0', 'UTC'])
+    monkeypatch.setattr(builtins, 'input', lambda prompt: next(answers))
+
+    setup.wizard()
+
+    device = yaml.safe_load(path.read_text())['device']
+    assert device['system'] == 'off_grid'
+    assert device['generator'] is True
+    assert 'grid_meter' not in device                 # not asked off-grid
+
+
+def test_wizard_on_grid_without_meter(monkeypatch, tmp_path):
+    path = _use_tmp_config(monkeypatch, tmp_path)
+    answers = iter(['Huawei', 'on_grid', 'no', '2024-01-01', '0.3', '0', 'UTC'])
+    monkeypatch.setattr(builtins, 'input', lambda prompt: next(answers))
+
+    setup.wizard()
+
+    device = yaml.safe_load(path.read_text())['device']
+    assert device['grid_meter'] is False
+    assert 'generator' in device and device['generator'] is False  # template default
