@@ -1,0 +1,68 @@
+from .modbus_common import (
+    INPUT, ModbusInverter, ModbusRtuTransport, ModbusTcpTransport, Reg,
+    parse_phases)
+
+
+# =============================================================================
+# Growatt storage/hybrid inverters, single-phase and three-phase.
+#   single-phase: SPH 3000-6000, SPA 3000-6000
+#   three-phase:  SPH 4000-10000TL3 BH(-UP), SPA 4000-10000TL3 BH
+#
+# Transports ("connection"):
+#   - modbus_rtu (default): the inverter's RS485 port (often labelled
+#     "RS485" or "SYS COM"), 9600 8N1, unit 1.
+#   - modbus_tcp: an RS485-to-Ethernet/WiFi gateway on that port.
+#   Note: the ShineWiFi-X / ShineLAN-X sticks (incl. 2023+ revisions) only
+#   talk to the Growatt cloud and offer no local interface. Keep the stick
+#   if you want the app, and add an RS485 adapter or gateway for Sunalyzer.
+#
+# Single- and three-phase models share the summary registers below, so
+# "phases" is informational for Growatt.
+#
+# REGISTER MAP (input registers / FC4, 32-bit values high word first,
+# 0.1 W / 0.1 kWh), from the "Growatt Inverter Modbus RTU Protocol" v1.24
+# (storage section 1000-1124). VERIFY ON YOUR INVERTER.
+# =============================================================================
+
+
+def _u32(address):
+    return Reg(address, 'u32', 0.1, INPUT)
+
+
+REGISTERS = {
+    'pv_power': _u32(1),             # Ppv, W
+    'total_pv': _u32(91),            # Epv_total, kWh
+    'import_power': _u32(1021),      # PactouserTotal (grid -> house), W
+    'export_power': _u32(1029),      # PactogridTotal (house -> grid), W
+    'load_power': _u32(1037),        # PLocalLoad total, W
+    'total_import': _u32(1046),      # Etouser_total, kWh
+    'total_export': _u32(1050),      # Etogrid_total, kWh
+}
+
+_TRANSPORTS = {
+    'modbus_rtu': ModbusRtuTransport,
+    'modbus_tcp': ModbusTcpTransport,
+}
+
+
+class Growatt(ModbusInverter):
+    NAME = 'Growatt'
+    CONFIG_KEY = 'growatt'
+    TRANSPORTS = _TRANSPORTS
+    DEFAULT_CONNECTION = 'modbus_rtu'
+
+    def configure(self, cfg):
+        self.phases = parse_phases(cfg, self.NAME)
+
+    def read_values(self, transport):
+        r = REGISTERS
+        grid_w = (r['import_power'].read(transport)
+                  - r['export_power'].read(transport))
+        return dict(
+            total_produced_kwh=r['total_pv'].read(transport),
+            total_fed_in_kwh=r['total_export'].read(transport),
+            total_imported_kwh=r['total_import'].read(transport),
+            pv_power_w=r['pv_power'].read(transport),
+            grid_power_w=grid_w,
+            load_power_w=r['load_power'].read(transport),
+        )

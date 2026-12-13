@@ -160,6 +160,21 @@ def insert_high_res_values(
     db.execute(query)
 
 
+# Helper function to check whether the DB holds Sunalyzer's tables
+def db_is_initialised(file_name):
+    '''True if the DB file exists and contains the all_time table.
+
+    The web server opens the DB on every request, which creates an empty
+    file when the grabber has not run successfully yet. Checking for the
+    file alone would then skip table creation.'''
+    if not exists(file_name):
+        return False
+    db = Database(file_name)
+    rows = db.execute("SELECT name FROM sqlite_master "
+                      "WHERE type='table' AND name='all_time'")
+    return len(rows) > 0
+
+
 # Helper function to create a new DB
 def create_new_db():
     '''Helper function to create a new DB.'''
@@ -302,11 +317,14 @@ def update_data(device):
         # Time string
         time_string = datetime.now().strftime("%H:%M")
         # Store in data base
-        if logging.getLogger().level == logging.DEBUG:
-            logging.debug((f"Grabber: capturing real time data({time_string}:"
-                           f"{device.current_power_produced_kw}, "
-                           f"{device.current_power_consumed_total_kw}, "
-                           f"{device.current_power_fed_in_kw})"))
+        # One summary line per minute, also at normal log level, so the log
+        # shows the grabber is alive and what it is reading.
+        logging.info(
+            f"Grabber: {time_string} "
+            f"PV {device.current_power_produced_kw:.2f} kW | "
+            f"load {device.current_power_consumed_total_kw:.2f} kW | "
+            f"grid in {device.current_power_consumed_from_grid_kw:.2f} kW | "
+            f"fed in {device.current_power_fed_in_kw:.2f} kW")
 
         insert_real_time_values(
             db,
@@ -376,7 +394,7 @@ def main():
 
     # Prepare the data base
     logging.info("Grabber: Checking if data base exists")
-    if not exists("data/db.sqlite"):
+    if not db_is_initialised("data/db.sqlite"):
         logging.info("Grabber: Data base does not exist. Creating new one")
         create_new_db()
 

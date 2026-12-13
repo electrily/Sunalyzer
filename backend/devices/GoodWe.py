@@ -1,0 +1,106 @@
+import asyncio
+import logging
+
+from .modbus_common import apply_readings, init_data, parse_phases
+
+
+# =============================================================================
+# GoodWe inverters, single-phase and three-phase, read locally through the
+# WiFi/LAN communication module using the 'goodwe' library
+# (https://github.com/marcelblijleven/goodwe).
+#
+#   ET/EH/BT/BH   three-phase hybrids (GW5K-ET ... GW10K-ET, GW-BT)
+#   ES/EM/BP      single-phase hybrids (GW5048D-ES, GW3648-EM ...)
+#   EH single-phase is handled by the ET family in the library.
+#   DT/MS/D-NS/XS grid-tie (D-NS/XS/MS single-phase, DT/SDT three-phase)
+#
+# Dongles:
+#   - WiFi Kit / LAN Kit / WiFi/LAN Kit-20: UDP port 8899 (default).
+#   - Newer modules (2023+ "WiFi/LAN Kit-20" firmware, Ezlink3000) also
+#     answer Modbus TCP on port 502: set "port: 502" if UDP gets no reply.
+#
+# The family is auto-detected unless "family" is set. "phases" is
+# informational: the library reads the right registers per family.
+# Grid power from the library is +export / -import.
+# =============================================================================
+
+
+def _first(data, *keys):
+    '''Returns the first non-None value among the given keys.'''
+    for key in keys:
+        value = data.get(key)
+        if value is not None:
+            return value
+    return None
+
+
+def map_runtime_data(data):
+    '''Maps a goodwe runtime data dict onto apply_readings() kwargs.'''
+    grid_export_w = _first(data, 'active_power', 'meter_active_power',
+                           'pgrid') or 0
+    produced = _first(data, 'e_total')
+    fed_in = _first(data, 'meter_e_total_exp', 'e_total_exp')
+    imported = _first(data, 'meter_e_total_imp', 'e_total_imp')
+    if produced is None or fed_in is None:
+        raise ValueError("inverter did not report total PV or export energy")
+    values = dict(
+        total_produced_kwh=float(produced),
+        total_fed_in_kwh=float(fed_in),
+        pv_power_w=float(_first(data, 'ppv') or 0),
+        grid_power_w=-float(grid_export_w),
+        load_power_w=_first(data, 'house_consumption', 'load_ptotal'),
+    )
+    load_total = _first(data, 'e_load_total')
+    if load_total is not None:
+        values['total_consumed_kwh'] = float(load_total)
+    elif imported is not None:
+        values['total_imported_kwh'] = float(imported)
+    else:
+        raise ValueError("inverter did not report load or import energy")
+    return values
+
+
+class GoodWe:
+    NAME = 'GoodWe'
+
+    def __init__(self, config):
+        cfg = config.config_data['goodwe']
+        self.host_name = cfg['host_name']
+        self.port = int(cfg.get('port', 8899))
+        self.family = cfg.get('family')
+        self.comm_addr = int(cfg.get('comm_addr', 0))
+        self.phases = parse_phases(cfg, self.NAME)
+        init_data(self)
+
+        logging.info(f"{self.NAME} device: using {self.host_name}:{self.port}")
+        try:
+            self.update()
+        except Exception:
+            logging.error(
+                f"{self.NAME} device: Error: connecting to the device failed")
+            raise
+
+    async def _read(self):
+        import goodwe
+        # Connect on every update: the goodwe transports are bound to the
+        # event loop they were created in, and asyncio.run() makes a new one.
+        # Once detected, the family is reused so discovery runs only once.
+        inverter = await goodwe.connect(
+            self.host_name, port=self.port, family=self.family,
+            comm_addr=self.comm_addr, timeout=2, retries=3)
+        if self.family is None:
+            self.family = type(inverter).__name__
+            logging.info(f"{self.NAME} device: found {inverter.model_name} "
+                         f"(family {self.family}, "
+                         f"serial {inverter.serial_number})")
+        return await inverter.read_runtime_data()
+
+    def update(self):
+        '''Updates all device stats.'''
+        try:
+            data = asyncio.run(self._read())
+            apply_readings(self, self.NAME, **map_runtime_data(data))
+        except Exception as e:
+            logging.error(f"{self.NAME} device: error communicating with "
+                          f"{self.host_name}:{self.port}: {e}")
+            raise
