@@ -80,12 +80,55 @@ function updateCurrentStats() {
         document.getElementById("dash_all_time_earned").innerHTML = numFormat(stats["all_time_earned"], 2);
         document.getElementById("dash_all_time_autarky").innerHTML = numFormat(stats["all_time_autarky"], 0);
 
+        // Battery card (only when the device reports a battery)
+        updateBatteryCard(stats);
+
+        // Off-grid systems have no feed-in
+        const offGrid = stats["system"] === "off_grid";
+        for (const id of ["dash_row_today_fed_in", "dash_row_all_time_fed_in"])
+            document.getElementById(id).classList.toggle("d-none", offGrid);
+
         // Info graphic
         updateInfoGraphic(
             Math.floor(stats["currently_produced_w"]), 
             Math.floor(stats["currently_consumed_grid_w"]),
             Math.floor(stats["currently_fed_in_w"]));
     });
+}
+
+// Shows or hides the battery card and fills in its values
+function updateBatteryCard(stats) {
+    const col = document.getElementById("dash_col_battery");
+    if (!stats["has_battery"]) {
+        col.classList.add("d-none");
+        return;
+    }
+    col.classList.remove("d-none");
+
+    const soc = stats["battery_soc_percent"] ?? 0;
+    const bar = document.getElementById("dash_battery_soc_bar");
+    bar.style.width = soc + "%";
+    bar.setAttribute("aria-valuenow", soc);
+    bar.innerHTML = numFormat(soc, 0) + " %";
+    bar.classList.toggle("bg-success", soc >= 50);
+    bar.classList.toggle("bg-warning", soc >= 20 && soc < 50);
+    bar.classList.toggle("bg-danger", soc < 20);
+    document.getElementById("dash_battery_soc").innerHTML = numFormat(soc, 0);
+
+    // + charging / - discharging; show the magnitude with a state label
+    const power = stats["battery_power_w"] ?? 0;
+    let state = "battery_idle";
+    if (power > 20) state = "battery_charging";
+    else if (power < -20) state = "battery_discharging";
+    document.getElementById("dash_battery_state").innerHTML = getChartString(state);
+    document.getElementById("dash_battery_power").innerHTML = numFormat(Math.abs(power), 0);
+
+    const charged = stats["today_battery_charged_kwh"];
+    const discharged = stats["today_battery_discharged_kwh"];
+    document.getElementById("dash_battery_charged_today").innerHTML =
+        charged == null ? "-" : numFormat(charged * 1000.0, 0);
+    document.getElementById("dash_battery_discharged_today").innerHTML =
+        discharged == null ? "-" : numFormat(discharged * 1000.0, 0);
 }
 
 // Called cyclically to update the time

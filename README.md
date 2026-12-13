@@ -199,6 +199,21 @@ Sunsynk/Deye/Sol-Ark hybrid inverters (single- and three-phase) are read locally
 
 > **RS485 (modbus_rtu) and Docker:** the published image does not include `pymodbus`, so build the image locally instead of pulling it (uncomment `build: .` in your compose file), pass the serial device into the container (`devices: ["/dev/ttyUSB0:/dev/ttyUSB0"]`), and grant access to it (`group_add: ["dialout"]`). See the commented RS485 section in [templates/docker-compose.yml](templates/docker-compose.yml).
 
+#### Battery, hybrid and off-grid systems
+
+| Setting                       | Description                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| device:system                 | "auto" (default), "on_grid", "hybrid" or "off_grid". Auto picks hybrid when the device reports a battery. |
+| sunsynk::has_battery          | Deye/Sunsynk only. Default true; set false for a hybrid without a battery connected.              |
+
+When the inverter reports a battery and its grid import counter (currently Deye/Sunsynk), Sunalyzer:
+
+* shows a **Battery** card on the dashboard: state of charge, charging/discharging power, and energy charged and discharged today;
+* uses the **measured grid import** for autarky, history charts and savings, instead of estimating it as consumption − (production − feed-in). The estimate is wrong with a battery, because energy stored in the battery during the day and used at night would look like grid import;
+* keeps the battery and import counters in separate tables, so existing databases keep working unchanged and gain the new values from the first run of this version.
+
+With `system: off_grid`, feed-in and grid import are treated as zero, the dashboard hides the feed-in rows, and savings value all self-supplied energy at `price_per_grid_kwh`.
+
 #### Modbus TCP settings (Huawei, Sungrow, gateways)
 
 When `connection` is `modbus_tcp`, these settings apply to any Modbus device block:

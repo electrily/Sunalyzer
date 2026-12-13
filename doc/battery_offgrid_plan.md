@@ -1,6 +1,27 @@
 # Battery and off-grid support: plan
 
-Status: not started. Branched from `feature/multi-brand-inverters`.
+Status: phase 1 implemented (core + Deye/Sunsynk battery + dashboard).
+Branched from `feature/multi-brand-inverters`, now tracking `main`.
+
+## Done (phase 1)
+
+- Device model: `has_battery`, `battery_soc_percent`,
+  `current_power_battery_kw` (+ charging), lifetime battery charged /
+  discharged and grid import (`backend/devices/modbus_common.py`).
+- Deye/Sunsynk (1-phase, 3-phase LV/HV): SoC, battery power, battery
+  charge/discharge totals, grid import total; `has_battery` setting.
+  Registers to be confirmed on hardware with the probe tool.
+- DB: new tables `ext_days|months|years|all_time` (imported, batt_charged,
+  batt_discharged as _a/_b) and `battery_current`, created on every grabber
+  start; original tables untouched, so existing databases need no migration.
+- Stats: `device:system` = auto | on_grid | hybrid | off_grid. Grid share
+  from measured import when available; off-grid has no grid/feed-in and
+  values self-supply at grid price. Old data falls back to the original
+  estimate.
+- UI: Battery card on the dashboard (SoC bar, charging/discharging power,
+  today's charge/discharge), fed-in rows hidden off-grid; EN/DE/FR.
+
+## Still open (phase 2)
 
 ## Problem
 
@@ -15,7 +36,7 @@ discharge tonight shows as grid import; daily grid import can go negative.
 Off-grid, grid/feed-in/earnings figures are meaningless. Nothing about the
 battery (SoC, charge/discharge) is stored or shown.
 
-## Work items
+## Original work items
 
 1. Data model + DB
    - Device attributes: `battery_soc_percent`, `current_power_battery_kw`

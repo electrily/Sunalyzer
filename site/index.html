@@ -1051,7 +1051,7 @@
                                                 <td style="text-align:right" id="dash_today_consumed">0.0</td>
                                                 <td>Wh</td>
                                             </tr>
-                                            <tr>
+                                            <tr id="dash_row_today_fed_in">
                                                 <td><i class="fas fa-plug-circle-bolt me-1"></i></td>
                                                 <td id="dash_text_today_fed_in">Fed in</td>
                                                 <td style="text-align:right" id="dash_today_fed_in">0.0</td>
@@ -1096,7 +1096,7 @@
                                                 <td style="text-align:right" id="dash_all_time_consumed">0.0</td>
                                                 <td>kWh</td>
                                             </tr>
-                                            <tr>
+                                            <tr id="dash_row_all_time_fed_in">
                                                 <td><i class="fas fa-plug-circle-bolt me-1"></i></td>
                                                 <td id="dash_text_all_time_fed_in">Fed in</td>
                                                 <td style="text-align:right" id="dash_all_time_fed_in">0.0</td>
@@ -1120,6 +1120,49 @@
                             </div>
                         </div>
 
+
+                        <!-- Column Battery (shown only when the device reports a battery) -->
+                        <div class="col-xl-6 col-xxl-3 d-none" id="dash_col_battery">
+                            <div class="card mb-4">
+                                <div class="card-header h5">
+                                    <span id="dash_card_battery">Battery</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="progress mb-3" style="height: 1.5rem;">
+                                        <div class="progress-bar bg-success" id="dash_battery_soc_bar" role="progressbar"
+                                            style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0 %</div>
+                                    </div>
+                                    <table class="table table-borderless">
+                                        <tbody>
+                                            <tr>
+                                                <td><i class="fas fa-battery-half me-1"></i></td>
+                                                <td id="dash_text_battery_soc">State of charge</td>
+                                                <td style="text-align:right" id="dash_battery_soc">0</td>
+                                                <td>%</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-bolt me-1"></i></td>
+                                                <td id="dash_battery_state">Idle</td>
+                                                <td style="text-align:right" id="dash_battery_power">0</td>
+                                                <td>W</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-arrow-down me-1"></i></td>
+                                                <td id="dash_text_battery_charged_today">Charged today</td>
+                                                <td style="text-align:right" id="dash_battery_charged_today">0</td>
+                                                <td>Wh</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-arrow-up me-1"></i></td>
+                                                <td id="dash_text_battery_discharged_today">Discharged today</td>
+                                                <td style="text-align:right" id="dash_battery_discharged_today">0</td>
+                                                <td>Wh</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="row row-cols-1">

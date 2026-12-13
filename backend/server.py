@@ -93,69 +93,152 @@ def get_csv():
         return json.dumps(data), 404
 
 
+# -----------------------------------------------------------------------------
+# Battery, grid import and off-grid support
+# -----------------------------------------------------------------------------
+
+SYSTEM_TYPES = ("on_grid", "hybrid", "off_grid")
+
+
+def table_exists(db, name):
+    rows = db.execute("SELECT name FROM sqlite_master "
+                      "WHERE type='table' AND name=?", (name,))
+    return len(rows) > 0
+
+
+def get_battery_current(db):
+    '''Latest battery state as (soc, power_kw), or None without battery.'''
+    if not table_exists(db, "battery_current"):
+        return None
+    rows = db.execute("SELECT soc, power_kw FROM battery_current "
+                      "WHERE date='cur'")
+    return rows[0] if rows else None
+
+
+def get_system_type(db):
+    '''device:system from the config: on_grid, hybrid or off_grid.
+    Default ("auto" or missing): hybrid if battery data exists.'''
+    value = str(config.config_data['device'].get('system', 'auto')).lower()
+    if value in SYSTEM_TYPES:
+        return value
+    return "hybrid" if get_battery_current(db) is not None else "on_grid"
+
+
+def get_ext_values(db, table, date_string):
+    '''Per-period grid import and battery charge/discharge (kWh).
+    Values are None where the device did not report them.'''
+    result = {"imported": None, "batt_charged": None, "batt_discharged": None}
+    ext_table = "ext_" + table
+    if not table_exists(db, ext_table):
+        return result
+    rows = db.execute(f"SELECT * FROM {ext_table} WHERE date=?",
+                      (date_string,))
+    if rows:
+        row = rows[0]
+        for i, name in enumerate(result):
+            a, b = row[1 + 2 * i], row[2 + 2 * i]
+            if a is not None and b is not None:
+                result[name] = b - a
+    return result
+
+
+def split_consumption(produced, consumed, fed_in, imported, system):
+    '''Splits consumption into (self-supplied, from grid) in kWh.
+
+    Self-supplied covers PV directly and via the battery. With a measured
+    grid import (hybrids) that is used; off-grid nothing comes from the grid;
+    otherwise the original estimate consumed - (produced - fed in) is used,
+    which is only right without a battery.'''
+    if system == "off_grid":
+        from_grid = 0.0
+    elif imported is not None:
+        from_grid = imported
+    else:
+        from_grid = consumed - (produced - fed_in)
+    from_grid = max(0.0, min(from_grid, consumed))
+    return consumed - from_grid, from_grid
+
+
+def compute_earnings(consumed_self, fed_in, system):
+    '''Returns (earned from feed-in, saved by self-supply).'''
+    price = float(config.config_data['prices']['price_per_grid_kwh'])
+    revenue = float(config.config_data['prices']['revenue_per_fed_in_kwh'])
+    if system == "off_grid":
+        # Nothing can be sold; self-supplied energy is valued at grid price.
+        return 0.0, consumed_self * price
+    return fed_in * revenue, consumed_self * (price - revenue)
+
+
+def autarky_percent(consumed_self, consumed):
+    return consumed_self / consumed * 100.0 if consumed > 0 else 100.0
+
+
 # Returns JSON response containing current data
 def get_json_data_current():
     '''Returns JSON response containing current data'''
     db = Database("data/db.sqlite")
+    system = get_system_type(db)
+    off_grid = system == "off_grid"
     # Current
     rows_cur = db.execute("SELECT * FROM current")
     # All time
     rows_all = db.execute("SELECT * FROM all_time")
     produced_total = rows_all[0][2] - rows_all[0][1]
     consumed_total = rows_all[0][4] - rows_all[0][3]
-    fed_in_total = rows_all[0][6] - rows_all[0][5]
-
-    # Compute all time autarky
-    consumed_self_alltime = produced_total - fed_in_total
-    consumed_grid_alltime = consumed_total - consumed_self_alltime
-    consumed_total_alltime = consumed_self_alltime + consumed_grid_alltime
-    if consumed_total_alltime > 0:
-        consumed_self_rel_alltime = (consumed_self_alltime / consumed_total_alltime) * 100.0
-    else:
-        consumed_self_rel_alltime = 100.0
+    fed_in_total = 0.0 if off_grid else rows_all[0][6] - rows_all[0][5]
+    ext_all = get_ext_values(db, "all_time", "all_time")
+    self_all, grid_all = split_consumption(
+        produced_total, consumed_total, fed_in_total, ext_all["imported"], system)
 
     # Today
     day_string = str(date.today())
     rows_today = db.execute(f"SELECT * FROM days WHERE date='{day_string}'")
     produced_today = rows_today[0][2] - rows_today[0][1]
     consumed_today = rows_today[0][4] - rows_today[0][3]
-    fed_in_today = rows_today[0][6] - rows_today[0][5]
+    fed_in_today = 0.0 if off_grid else rows_today[0][6] - rows_today[0][5]
+    ext_today = get_ext_values(db, "days", day_string)
+    self_today, grid_today = split_consumption(
+        produced_today, consumed_today, fed_in_today, ext_today["imported"], system)
 
-    # Compute todays autarky
-    consumed_self_today = produced_today - fed_in_today
-    consumed_grid_today = consumed_today - consumed_self_today
-    consumed_total_today = consumed_self_today + consumed_grid_today
-    if consumed_today > 0:
-        consumed_self_rel_today = (consumed_self_today / consumed_total_today) * 100.0
-    else:
-        consumed_self_rel_today = 100.0
+    # Earnings
+    earned_total, saved_total = compute_earnings(self_all, fed_in_total, system)
+    earned_today, saved_today = compute_earnings(self_today, fed_in_today, system)
 
-    # Compute earnings
-    price = float(config.config_data['prices']['price_per_grid_kwh'])
-    revenue = float(config.config_data['prices']['revenue_per_fed_in_kwh'])
-    earned_total = fed_in_total * revenue
-    saved_total = (produced_total - fed_in_total) * (price - revenue)
-    earned_today = fed_in_today * revenue
-    saved_today = (produced_today - fed_in_today) * (price - revenue)
+    battery = get_battery_current(db)
+
     # Build response data
     data = {
         "state": "ok",
+        "system": system,
+        "has_battery": battery is not None,
         "currently_produced_w": rows_cur[0][1] * 1000.0,  # kW -> W
-        "currently_consumed_grid_w": rows_cur[0][2] * 1000.0,  # kW -> W
+        "currently_consumed_grid_w": 0.0 if off_grid else rows_cur[0][2] * 1000.0,
         "currently_consumed_pv_w": rows_cur[0][3] * 1000.0,  # kW -> W
         "currently_consumed_total_w": rows_cur[0][4] * 1000.0,  # kW -> W
-        "currently_fed_in_w": rows_cur[0][5] * 1000.0,  # kW -> W
+        "currently_fed_in_w": 0.0 if off_grid else rows_cur[0][5] * 1000.0,
         "all_time_produced_kwh": produced_total,
         "all_time_consumed_kwh": consumed_total,
         "all_time_fed_in_kwh": fed_in_total,
+        "all_time_from_grid_kwh": grid_all,
         "all_time_earned": (earned_total + saved_total),
-        "all_time_autarky": consumed_self_rel_alltime,
+        "all_time_autarky": autarky_percent(self_all, consumed_total),
         "today_produced_kwh": produced_today,
         "today_consumed_kwh": consumed_today,
         "today_fed_in_kwh": fed_in_today,
+        "today_from_grid_kwh": grid_today,
         "today_earned": (earned_today + saved_today),
-        "today_autarky": consumed_self_rel_today
+        "today_autarky": autarky_percent(self_today, consumed_today),
     }
+    if battery is not None:
+        soc, power_kw = battery
+        data.update({
+            "battery_soc_percent": soc,
+            "battery_power_w": None if power_kw is None else power_kw * 1000.0,
+            "today_battery_charged_kwh": ext_today["batt_charged"],
+            "today_battery_discharged_kwh": ext_today["batt_discharged"],
+            "all_time_battery_charged_kwh": ext_all["batt_charged"],
+            "all_time_battery_discharged_kwh": ext_all["batt_discharged"],
+        })
     return json.dumps(data)
 
 
@@ -224,17 +307,23 @@ def get_json_data_history_details(table, date_search_string):
         rows = db.execute(
             f"SELECT * FROM {table}")
     # Build results
+    system = get_system_type(db)
     data = []
     for row in rows:
         produced = row[2] - row[1]
         consumed = row[4] - row[3]
-        fed_in = row[6] - row[5]
+        fed_in = 0.0 if system == "off_grid" else row[6] - row[5]
+        ext = get_ext_values(db, table, row[0])
+        consumed_self, from_grid = split_consumption(
+            produced, consumed, fed_in, ext["imported"], system)
         data.append({
             "date": row[0],
             "produced_self": produced - fed_in,
             "produced_feed_in": fed_in,
-            "consumed_from_pv": produced - fed_in,
-            "consumed_from_grid": consumed - produced + fed_in
+            "consumed_from_pv": consumed_self,
+            "consumed_from_grid": from_grid,
+            "battery_charged": ext["batt_charged"],
+            "battery_discharged": ext["batt_discharged"],
         })
     return json.dumps(data)
 
@@ -261,12 +350,13 @@ def get_json_data_history(table, search_date):
         }
         return json.dumps(data)
     # Compute data from sqlite columns
+    system = get_system_type(db)
     produced = rows[0][2] - rows[0][1]
     consumed = rows[0][4] - rows[0][3]
-    fed_in = rows[0][6] - rows[0][5]
-    # Compute feed in
-    consumed_self = produced - fed_in
-    consumed_grid = consumed - consumed_self
+    fed_in = 0.0 if system == "off_grid" else rows[0][6] - rows[0][5]
+    ext = get_ext_values(db, table, search_date)
+    consumed_self, consumed_grid = split_consumption(
+        produced, consumed, fed_in, ext["imported"], system)
     consumed_total = consumed_self + consumed_grid
 
     if consumed_total > 0:
@@ -276,19 +366,18 @@ def get_json_data_history(table, search_date):
         consumed_self_rel = 100.0
         consumed_grid_rel = 0.0
 
-    # Compute usage
+    # Compute usage of the produced energy (used on site incl. battery
+    # storage vs. fed in)
+    used_on_site = max(produced - fed_in, 0.0)
     if produced > 0:
         usage_fed_in_rel = fed_in / produced * 100.0
-        usage_self_consumed_rel = consumed_self / produced * 100.0
+        usage_self_consumed_rel = used_on_site / produced * 100.0
     else:
         usage_fed_in_rel = 0.0
         usage_self_consumed_rel = 100.0
 
     # Compute earnings
-    price = float(config.config_data['prices']['price_per_grid_kwh'])
-    revenue = float(config.config_data['prices']['revenue_per_fed_in_kwh'])
-    earned = fed_in * revenue
-    saved = consumed_self * (price - revenue)
+    earned, saved = compute_earnings(consumed_self, fed_in, system)
 
     # High resolution data (only for days)
     daily_high_res_data = ""
@@ -310,14 +399,17 @@ def get_json_data_history(table, search_date):
         "consumed_from_pv_percent": consumed_self_rel,
         "consumed_from_grid_percent": consumed_grid_rel,
         "usage_fed_in_kwh": fed_in,
-        "usage_self_consumed_kwh": consumed_self,
+        "usage_self_consumed_kwh": used_on_site,
         "usage_fed_in_percent": usage_fed_in_rel,
         "usage_self_consumed_percent": usage_self_consumed_rel,
         "earned_feedin": earned,
         "earned_savings": saved,
         "earned_total": (earned+saved),
         "autarky": consumed_self_rel,
-        "high_res": daily_high_res_data
+        "high_res": daily_high_res_data,
+        "system": system,
+        "battery_charged_kwh": ext["batt_charged"],
+        "battery_discharged_kwh": ext["batt_discharged"],
     }
     return json.dumps(data)
 

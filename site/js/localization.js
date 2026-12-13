@@ -49,6 +49,10 @@ let translations = [
     ["dash_text_today_consumed", "Consumed today", "Heute verbraucht", "Consommation du jour"],
     ["dash_text_today_fed_in", "Fed in today", "Heute eingespeist", "Injection du jour"],
     ["dash_text_today_autarky", "Today's autarky", "Heutige Autarkie", "Autonomie du jour"],
+    ["dash_card_battery", "Battery", "Batterie", "Batterie"],
+    ["dash_text_battery_soc", "State of charge", "Ladezustand", "État de charge"],
+    ["dash_text_battery_charged_today", "Charged today", "Heute geladen", "Chargée aujourd'hui"],
+    ["dash_text_battery_discharged_today", "Discharged today", "Heute entladen", "Déchargée aujourd'hui"],
     ["dash_text_today_earned", "Earned today", "Heute verdient", "Gain du jour"],
 
     ["dash_text_all_time_produced", "Produced in total", "Insgesamt erzeugt", "Production totale"],
@@ -136,6 +140,9 @@ let chartStrings = [
     ["chart_consumed_pv_kwh", "From PV", "Aus PV", "Consomation solaire"],
     ["chart_consumed_grid_kwh", "From grid", "Netzbezug", "Consommation du réseau"],
     ["chart_total", "Total", "Gesamt", "Total"],
+    ["battery_charging", "Charging", "Lädt", "En charge"],
+    ["battery_discharging", "Discharging", "Entlädt", "En décharge"],
+    ["battery_idle", "Idle", "Ruhend", "Au repos"],
 ];
 
 let historyStrings = [

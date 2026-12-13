@@ -42,22 +42,35 @@ def _power(address):
 
 # Each map: lifetime counters (kWh) and momentary powers (W).
 # grid: positive = import, negative = export.
+# battery_power: positive = discharging, negative = charging (Deye's sign).
 REGISTER_MAPS = {
     'single_phase': {
         'total_pv': _energy(96),
         'total_export': _energy(81),
         'total_load': _energy(85),
+        # Low word 78, high word 80 (79 is "today's import")
+        'total_import': Reg(78, 'u32', ENERGY_SCALE_KWH, HOLDING,
+                            word_order='little', high_address=80),
         'pv_power': [_power(186), _power(187)],
         'grid_power': _power(172),      # External CT clamp
         'load_power': _power(178),
+        'battery_soc': Reg(184, 'u16', 1.0, HOLDING),
+        'battery_power': _power(190),
+        'total_battery_charge': _energy(72),
+        'total_battery_discharge': _energy(74),
     },
     'three_phase': {
         'total_pv': _energy(534),
         'total_export': _energy(524),
         'total_load': _energy(527),
+        'total_import': _energy(522),
         'pv_power': [_power(672), _power(673), _power(674), _power(675)],
         'grid_power': _power(625),      # Total grid power, all phases
         'load_power': _power(653),      # Total load power, all phases
+        'battery_soc': Reg(588, 'u16', 1.0, HOLDING),
+        'battery_power': _power(590),
+        'total_battery_charge': _energy(516),
+        'total_battery_discharge': _energy(518),
     },
 }
 
@@ -87,15 +100,28 @@ class Sunsynk(ModbusInverter):
             cfg.get('power_scale', _VARIANT_POWER_SCALE[variant]))
         self.registers = REGISTER_MAPS[
             'three_phase' if self.phases == 3 else 'single_phase']
+        # All Sunsynk/Deye models here are hybrids; set has_battery: false
+        # when no battery is connected (SoC/battery registers then read 0).
+        self.has_battery = bool(cfg.get('has_battery', True))
 
     def read_values(self, transport):
         m = self.registers
         s = self.power_scale
-        return dict(
+        values = dict(
             total_produced_kwh=m['total_pv'].read(transport),
             total_fed_in_kwh=m['total_export'].read(transport),
             total_consumed_kwh=m['total_load'].read(transport),
+            total_imported_kwh=m['total_import'].read(transport),
             pv_power_w=read_sum(transport, m['pv_power']) * s,
             grid_power_w=m['grid_power'].read(transport) * s,
             load_power_w=m['load_power'].read(transport) * s,
         )
+        if self.has_battery:
+            values.update(
+                battery_soc_percent=m['battery_soc'].read(transport),
+                # Deye: + discharging; Sunalyzer: + charging
+                battery_power_w=-m['battery_power'].read(transport) * s,
+                total_battery_charged_kwh=m['total_battery_charge'].read(transport),
+                total_battery_discharged_kwh=m['total_battery_discharge'].read(transport),
+            )
+        return values
