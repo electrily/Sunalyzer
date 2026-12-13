@@ -45,6 +45,26 @@ def discover(broadcast='255.255.255.255', timeout_s=3.0):
     return list(found.values())
 
 
+def local_ip():
+    '''Returns this computer's LAN address (no packets are sent).'''
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(('192.0.2.1', 9))  # TEST-NET address, never contacted
+        return sock.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        sock.close()
+
+
+def broadcast_hint():
+    '''Suggests the /24 broadcast address for this computer's network.'''
+    ip = local_ip()
+    if not ip:
+        return "your subnet's broadcast address, e.g. 192.168.1.255"
+    return f"{ip.rsplit('.', 1)[0]}.255 (this computer is {ip}, assuming a /24 network)"
+
+
 if __name__ == '__main__':
     try:
         loggers = discover(*sys.argv[1:2])
@@ -54,11 +74,11 @@ if __name__ == '__main__':
             "Check that this computer is on the same network (router/WiFi)\n"
             "as the data logger, not on a phone hotspot or VPN. On macOS,\n"
             "also allow your terminal app under System Settings > Privacy &\n"
-            "Security > Local Network. You can also pass your subnet's\n"
-            "broadcast address, e.g.:\n"
-            "    python backend/tools/discover_solarman.py 192.168.1.255")
+            "Security > Local Network, then reopen it. Or pass the broadcast\n"
+            f"address explicitly: {broadcast_hint()}")
     if not loggers:
-        print("No Solarman loggers answered.")
+        print("No Solarman loggers answered. Check that the logger is on the "
+              f"same network as this computer ({local_ip() or 'unknown IP'}).")
     for logger in loggers:
         print(f"host_name: {logger['ip']}  logger_serial: {logger['serial']}"
               f"  (mac {logger['mac']})")
