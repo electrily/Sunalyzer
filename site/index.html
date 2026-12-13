@@ -101,11 +101,39 @@
 
                 <!-- Dashbord View -->
                 <div class="container-fluid px-4" id="view_dashboard">
-                    <h1 class="mt-4" id="headline_dashboard">Dashboard</h1>
+                    <div class="d-flex align-items-center flex-wrap gap-3 mt-4 mb-2">
+                        <h1 class="mb-0" id="headline_dashboard">Dashboard</h1>
+                        <!-- Inverter health from the raw fault data; hidden when the device reports none -->
+                        <button type="button" class="btn btn-sm rounded-pill d-none" id="dash_fault_badge"
+                            onclick="toggleFaultDetails()" aria-expanded="false" aria-controls="dash_fault_details">
+                            <i class="fas fa-circle-check me-1" id="dash_fault_icon"></i><span
+                                id="dash_fault_text">Inverter OK</span><span class="ms-1 opacity-75"
+                                id="dash_fault_since"></span>
+                        </button>
+                    </div>
                     <ol class="breadcrumb mb-4">
                         <li class="breadcrumb-item active"><span id="dashboard_subtitle">Last updated:</span><span
                                 id="dashboard_subtitle_time">...</span></li>
                     </ol>
+
+                    <!-- Fault details, opened from the badge -->
+                    <div class="alert d-none mb-4" id="dash_fault_details" role="status">
+                        <div class="fw-bold" id="dash_fault_details_title">Inverter status</div>
+                        <div class="small" id="dash_fault_details_note">Raw fault data reported by the inverter. What the codes mean and how to fix them will be added in a later version.</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mt-2 mb-0">
+                                <thead>
+                                    <tr>
+                                        <th id="dash_fault_col_word">Word</th>
+                                        <th id="dash_fault_col_type">Type</th>
+                                        <th id="dash_fault_col_value">Value</th>
+                                        <th id="dash_fault_col_since">Since</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dash_fault_words"></tbody>
+                            </table>
+                        </div>
+                    </div>
 
                     <div class="row row-cols-1">
 
@@ -998,11 +1026,17 @@
                                             </g>
                                             <!-- Inverter (centre) -->
                                             <g id="ig_node_inverter"><title>Inverter</title>
-                                                <rect x="36" y="35" width="18" height="16" rx="2.2" style="fill:#5d6d7e" />
+                                                <rect id="ig_inverter_body" x="36" y="35" width="18" height="16" rx="2.2" style="fill:#5d6d7e" />
                                                 <rect x="38.3" y="37.3" width="13.4" height="5.4" rx="0.8" style="fill:#d6eaf8" />
                                                 <text x="45" y="41.2" style="font-size:2.6px;font-family:sans-serif;text-anchor:middle;fill:#2c3e50;font-weight:bold">DC/AC</text>
                                                 <path d="M 38.8,47.2 q 1.55,-3 3.1,0 t 3.1,0 t 3.1,0 t 3.1,0"
                                                     style="fill:none;stroke:#f7dc6f;stroke-width:0.9;stroke-linecap:round" />
+                                                <!-- Fault / warning alert, set by js/info_graphic.js -->
+                                                <g id="ig_inverter_alert" style="display:none">
+                                                    <circle id="ig_inverter_alert_dot" cx="54" cy="35" r="3.6"
+                                                        style="fill:#c0392b;stroke:#ffffff;stroke-width:0.7" />
+                                                    <text x="54" y="36.6" style="font-size:4.6px;font-family:sans-serif;font-weight:bold;text-anchor:middle;fill:#ffffff">!</text>
+                                                </g>
                                             </g>
                                             <!-- Battery (bottom) -->
                                             <g id="battery_node" style="display:none"><title>Battery</title>

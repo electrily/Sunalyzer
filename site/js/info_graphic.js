@@ -114,6 +114,10 @@ function createFlowElements() {
 }
 
 function animateInfoGraphic() {
+    // Pulse the inverter alert while a fault or warning is active
+    if (gInverterAlert)
+        SVG('#ig_inverter_alert').opacity(1.0).animate(450).opacity(0.35).animate(450).opacity(1.0);
+
     for (const name of Object.keys(IG_LINKS)) {
         const direction = gFlowDirection[name];
         for (let i = 0; i < IG_DOTS; i++) {
@@ -127,6 +131,27 @@ function animateInfoGraphic() {
             }
         }
     }
+}
+
+// Fault / warning alert on the inverter: 'fault' (red), 'warning' (amber)
+// or null (hidden).
+var gInverterAlert = null;
+
+function setInverterAlert(status) {
+    gInverterAlert = status;
+    const alert = document.getElementById('ig_inverter_alert');
+    const body = document.getElementById('ig_inverter_body');
+    if (!alert || !body) return;
+    if (!status) {
+        alert.style.display = 'none';
+        body.style.stroke = 'none';
+        return;
+    }
+    const color = status === 'fault' ? '#c0392b' : '#e67e22';
+    alert.style.display = '';
+    document.getElementById('ig_inverter_alert_dot').style.fill = color;
+    body.style.stroke = color;
+    body.style.strokeWidth = '1.2';
 }
 
 function animate(name, delay) {
