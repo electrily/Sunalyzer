@@ -160,6 +160,21 @@ def insert_high_res_values(
     db.execute(query)
 
 
+# Helper function to check whether the DB holds Sunalyzer's tables
+def db_is_initialised(file_name):
+    '''True if the DB file exists and contains the all_time table.
+
+    The web server opens the DB on every request, which creates an empty
+    file when the grabber has not run successfully yet. Checking for the
+    file alone would then skip table creation.'''
+    if not exists(file_name):
+        return False
+    db = Database(file_name)
+    rows = db.execute("SELECT name FROM sqlite_master "
+                      "WHERE type='table' AND name='all_time'")
+    return len(rows) > 0
+
+
 # Helper function to create a new DB
 def create_new_db():
     '''Helper function to create a new DB.'''
@@ -376,7 +391,7 @@ def main():
 
     # Prepare the data base
     logging.info("Grabber: Checking if data base exists")
-    if not exists("data/db.sqlite"):
+    if not db_is_initialised("data/db.sqlite"):
         logging.info("Grabber: Data base does not exist. Creating new one")
         create_new_db()
 
