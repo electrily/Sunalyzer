@@ -128,43 +128,52 @@ window.onload = function start() {
  }
 
 
- // Battery node. batteryW: + charging / - discharging; soc in %.
- // hasBattery false hides the node.
+ // Battery node below the house. batteryW: + charging / - discharging;
+ // soc in %. hasBattery false hides the node and restores the original
+ // (square) size of the graphic.
+ const BATT_LEVEL_MAX_WIDTH = 13.7;
+
  function updateInfoGraphicBattery(hasBattery, batteryW, soc) {
     const node = document.getElementById('battery_node');
+    const svg = document.getElementById('svg5');
     if (!hasBattery) {
        node.style.display = 'none';
+       svg.setAttribute('viewBox', '0 0 63.5 63.5');
+       svg.setAttribute('height', '240');
        gBatteryFlow = 0;
        return;
     }
     node.style.display = '';
+    svg.setAttribute('viewBox', '0 0 63.5 90');
+    svg.setAttribute('height', '340');
 
     const level = Math.max(0, Math.min(100, soc ?? 0));
-    const fullHeight = 13.2;
-    const height = fullHeight * level / 100.0;
     const bar = document.getElementById('batt_level');
-    bar.setAttribute('height', height.toFixed(2));
-    bar.setAttribute('y', (60.2 - 0.4 - height).toFixed(2));
+    bar.setAttribute('width', (BATT_LEVEL_MAX_WIDTH * level / 100.0).toFixed(2));
     bar.style.fill = level < 20 ? '#e74c3c' : (level < 50 ? '#f39c12' : '#27ae60');
     document.getElementById('txt_batt_soc').textContent = Math.round(level) + '%';
 
     const power = Math.round(batteryW ?? 0);
     const text = document.getElementById('txt_batt_power');
+    const state = document.getElementById('txt_batt_state');
+    let color = '#27ae60';
     if (power > 20) {
        gBatteryFlow = 1;
        text.textContent = power + ' W';
-       text.style.fill = '#27ae60';
+       state.textContent = getChartString('battery_charging');
     }
     else if (power < -20) {
        gBatteryFlow = -1;
+       color = '#c0392b';
        text.textContent = (-power) + ' W';
-       text.style.fill = '#c0392b';
+       state.textContent = getChartString('battery_discharging');
     }
     else {
        gBatteryFlow = 0;
        text.textContent = '';
+       state.textContent = getChartString('battery_idle');
     }
+    text.style.fill = color;
     for (const i of [1, 2, 3])
-       document.getElementById('dot_home_batt_' + i).style.fill =
-          gBatteryFlow < 0 ? '#c0392b' : '#27ae60';
+       document.getElementById('dot_home_batt_' + i).style.fill = color;
  }
