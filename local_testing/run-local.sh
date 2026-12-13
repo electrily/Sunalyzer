@@ -56,22 +56,28 @@ fi
 
 # --- 5. Start backend, frontend and log tail ---------------------------------
 PORT=$("$PY" -c "import yaml; print(yaml.safe_load(open('data/config.yml'))['server']['port'])")
-touch data/grabber.log
+echo
+echo "Sunalyzer is running: http://localhost:$PORT   (Ctrl-C to stop)"
+echo "Grabber log (data/grabber.log) follows; one reading is logged per minute."
+echo "Web server log: data/server.log"
+echo
+
+# The grabber starts a fresh log on every start. Remove the old one first so
+# tail -F waits for the new file and shows it from its first line.
+rm -f data/grabber.log
+tail -n +1 -F data/grabber.log 2>/dev/null & TAIL=$!
 "$PY" "$ROOT/backend/grabber.py" & GRABBER=$!
 "$PY" "$ROOT/backend/server.py" & SERVER=$!
-tail -n 0 -f data/grabber.log & TAIL=$!
 stop() {
     echo
     echo "Stopping Sunalyzer ..."
-    kill $GRABBER $SERVER $TAIL 2>/dev/null
-    wait 2>/dev/null
+    kill $GRABBER $SERVER 2>/dev/null
+    wait $GRABBER $SERVER 2>/dev/null
+    sleep 0.5          # let tail print the grabber's shutdown lines
+    kill $TAIL 2>/dev/null
     exit "${1:-0}"
 }
 trap 'stop 0' INT TERM
-
-echo
-echo "Sunalyzer is running: http://localhost:$PORT   (Ctrl-C to stop)"
-echo "Following data/grabber.log (web server log: data/server.log)"
 
 # Stop everything if either process dies.
 while kill -0 $GRABBER 2>/dev/null && kill -0 $SERVER 2>/dev/null; do

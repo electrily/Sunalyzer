@@ -317,11 +317,14 @@ def update_data(device):
         # Time string
         time_string = datetime.now().strftime("%H:%M")
         # Store in data base
-        if logging.getLogger().level == logging.DEBUG:
-            logging.debug((f"Grabber: capturing real time data({time_string}:"
-                           f"{device.current_power_produced_kw}, "
-                           f"{device.current_power_consumed_total_kw}, "
-                           f"{device.current_power_fed_in_kw})"))
+        # One summary line per minute, also at normal log level, so the log
+        # shows the grabber is alive and what it is reading.
+        logging.info(
+            f"Grabber: {time_string} "
+            f"PV {device.current_power_produced_kw:.2f} kW | "
+            f"load {device.current_power_consumed_total_kw:.2f} kW | "
+            f"grid in {device.current_power_consumed_from_grid_kw:.2f} kW | "
+            f"fed in {device.current_power_fed_in_kw:.2f} kW")
 
         insert_real_time_values(
             db,

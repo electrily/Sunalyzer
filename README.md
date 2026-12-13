@@ -102,7 +102,7 @@ That one script does everything and can be started from any folder:
 2. On the first run, creates `data/config.yml` by asking a few questions: inverter type, the date the system started producing, your electricity prices and time zone. For Deye, Sunsynk and Solis with a Solarman WiFi/LAN dongle, it finds the dongle on the network, fills in its IP address and logger serial, and for Deye/Sunsynk detects single- or three-phase and LV/HV from the inverter. Other inverter types get a note on which settings to fill in.
 3. On later runs, finds the dongle again and updates its IP address in `data/config.yml` if the router gave it a new one. Nothing else in the config is changed.
 4. Reads the inverter once and prints the values (the probe), and stops with an explanation if it can't.
-5. Starts the backend (grabber) and frontend (web server), and follows the grabber log in the same terminal.
+5. Starts the backend (grabber) and frontend (web server), and shows the grabber log from its first line in the same terminal, with one reading (PV, load, grid, feed-in) logged per minute.
 
 Open the address it prints (http://localhost:5001; port 5000 is taken by AirPlay on macOS). Press **Ctrl-C** once to stop everything. Your data stays in `data/db.sqlite` and is picked up again next time.
 
