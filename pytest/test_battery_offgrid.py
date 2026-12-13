@@ -262,3 +262,57 @@ def test_battery_statistics(db_dir):
 
 def test_battery_statistics_empty_without_data(db_dir):
     assert server.get_battery_statistics(db_dir) == {}
+
+
+# --- Generator and grid meter ------------------------------------------------
+
+def test_generator_power_read_when_configured(monkeypatch):
+    regs = {667: 2400}
+    monkeypatch.setitem(sunsynk_mod._TRANSPORTS, 'solarman',
+                        lambda cfg: FakeTransport(regs))
+    config = FakeConfig('sunsynk', {'phases': 3})
+    config.config_data['device'] = {'generator': True}
+    dev = Sunsynk(config)
+    assert dev.has_generator
+    assert dev.current_power_generator_kw == pytest.approx(2.4)
+
+
+def test_generator_not_read_by_default(monkeypatch):
+    monkeypatch.setitem(sunsynk_mod._TRANSPORTS, 'solarman',
+                        lambda cfg: FakeTransport({667: 2400}))
+    dev = Sunsynk(FakeConfig('sunsynk', {'phases': 3}))
+    assert not dev.has_generator
+    assert dev.current_power_generator_kw is None
+
+
+@pytest.mark.parametrize('device,extra,expected', [
+    ({'type': 'Deye'}, {}, True),
+    ({'type': 'Deye', 'grid_meter': False}, {}, False),
+    ({'type': 'Fronius'}, {'fronius': {'has_meter': False}}, False),
+    ({'type': 'Fronius'}, {'fronius': {'has_meter': True}}, True),
+    ({'type': 'Fronius', 'grid_meter': True}, {'fronius': {'has_meter': False}}, True),
+])
+def test_has_grid_meter(monkeypatch, device, extra, expected):
+    cfg = StatsConfig()
+    cfg.config_data['device'].update(device)
+    cfg.config_data.update(extra)
+    monkeypatch.setattr(server, 'config', cfg)
+    assert server.has_grid_meter() is expected
+
+
+def test_current_stats_report_generator_and_meter(db_dir, monkeypatch):
+    db = db_dir
+    today = str(date.today())
+    _counters(db, today, 10.0, 8.0, 0.0, None, None, None)
+    grabber.insert_current_values(db, 2.0, 0.0, 1.0, 1.0, 0.0)
+    db.execute("INSERT OR REPLACE INTO generator_current VALUES ('cur', 1.5)")
+    db.close()
+    cfg = StatsConfig('off_grid')
+    cfg.config_data['device']['generator'] = True
+    monkeypatch.setattr(server, 'config', cfg)
+
+    data = json.loads(server.get_json_data_current())
+
+    assert data['has_generator'] is True
+    assert data['generator_power_w'] == pytest.approx(1500.0)
+    assert data['has_grid_meter'] is True

@@ -124,6 +124,28 @@ def get_system_type(db):
     return "hybrid" if get_battery_current(db) is not None else "on_grid"
 
 
+def has_grid_meter():
+    '''False when the setup has no grid (smart) meter, so grid import,
+    feed-in and house consumption cannot be measured. Set explicitly with
+    device:grid_meter; Fronius uses its own fronius:has_meter.'''
+    device = config.config_data['device']
+    if 'grid_meter' in device:
+        return bool(device['grid_meter'])
+    if device.get('type') == 'Fronius':
+        return bool((config.config_data.get('fronius') or {}).get('has_meter', True))
+    return True
+
+
+def get_generator_power_w(db):
+    '''Latest generator power in W, or None when not reported.'''
+    if not table_exists(db, "generator_current"):
+        return None
+    rows = db.execute("SELECT power_kw FROM generator_current WHERE date='cur'")
+    if not rows or rows[0][0] is None:
+        return None
+    return rows[0][0] * 1000.0
+
+
 def get_ext_values(db, table, date_string):
     '''Per-period grid import and battery charge/discharge (kWh).
     Values are None where the device did not report them.'''
@@ -227,6 +249,9 @@ def get_json_data_current():
         "state": "ok",
         "system": system,
         "has_battery": battery is not None,
+        "has_grid_meter": has_grid_meter(),
+        "has_generator": bool(config.config_data['device'].get('generator', False)),
+        "generator_power_w": get_generator_power_w(db),
         "currently_produced_w": rows_cur[0][1] * 1000.0,  # kW -> W
         "currently_consumed_grid_w": 0.0 if off_grid else rows_cur[0][2] * 1000.0,
         "currently_consumed_pv_w": rows_cur[0][3] * 1000.0,  # kW -> W

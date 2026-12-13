@@ -183,6 +183,8 @@ def ensure_ext_tables(db):
                    f"(date STRING PRIMARY KEY, {columns})")
     db.execute("CREATE TABLE IF NOT EXISTS battery_current "
                "(date STRING PRIMARY KEY, soc REAL, power_kw REAL)")
+    db.execute("CREATE TABLE IF NOT EXISTS generator_current "
+               "(date STRING PRIMARY KEY, power_kw REAL)")
 
 
 def insert_ext_values(db, table_name, date_string, values):
@@ -402,6 +404,9 @@ def update_data(device):
     if getattr(device, "has_battery", False):
         insert_battery_current(db, device.battery_soc_percent,
                                device.current_power_battery_kw)
+    if getattr(device, "current_power_generator_kw", None) is not None:
+        db.execute("INSERT OR REPLACE INTO generator_current VALUES ('cur', ?)",
+                   (device.current_power_generator_kw,))
 
     # Store the current values
     insert_current_values(

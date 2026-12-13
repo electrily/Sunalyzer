@@ -5,8 +5,12 @@
 //                 Solar
 //                   |
 //      Grid ---- Inverter ---- House
-//                   |
-//                Battery
+//               /   |
+//      Generator  Battery
+//
+// Off-grid there is no grid; a generator (device: generator: true) then
+// takes the grid's place on the left. Without a grid meter the grid
+// connection shows "no meter" instead of a (wrong) zero.
 //
 // Each connection shows a faint line. While power flows, dots run along it
 // in the direction of the flow, in the connection's colour, with the power
@@ -26,6 +30,14 @@ const IG_LINKS = {
     grid:    { from: [19, 43],   to: [35.5, 43], label: [27.25, 39.6], anchor: 'middle' },
     house:   { from: [54.5, 43], to: [71, 43],   label: [62.75, 39.6], anchor: 'middle' },
     battery: { from: [45, 51.5], to: [45, 69],   label: [48, 61.5],    anchor: 'start' },
+    // Moved by placeGenerator(): left slot off-grid, bottom-left otherwise
+    generator: { from: [19, 43], to: [35.5, 43], label: [27.25, 39.6],   anchor: 'middle' },
+};
+
+// Generator positions: icon centre plus its connection to the inverter.
+const IG_GENERATOR_SLOTS = {
+    left:   { center: [9.5, 43], from: [18, 43],     to: [35.5, 43],   label: [27.25, 39.6], anchor: 'middle' },
+    bottom: { center: [11, 79],  from: [17.2, 73.2], to: [36.2, 51.6], label: [24.6, 60.5], anchor: 'end' },
 };
 
 const IG_COLORS = {
@@ -35,10 +47,11 @@ const IG_COLORS = {
     house: '#16a085',          // inverter -> house
     battery_charge: '#27ae60', // inverter -> battery
     battery_discharge: '#c0392b', // battery -> inverter
+    generator: '#9a7d0a',      // generator -> inverter
 };
 
 // Current direction per connection: 1 = from -> to, -1 = to -> from, 0 = none
-var gFlowDirection = { pv: 0, grid: 0, house: 0, battery: 0 };
+var gFlowDirection = { pv: 0, grid: 0, house: 0, battery: 0, generator: 0 };
 
 window.onload = function start() {
     createFlowElements();
@@ -134,9 +147,56 @@ function setFlow(name, direction, watts, color) {
         document.getElementById('ig_' + name + '_dot_' + i).style.fill = color;
 }
 
+// Moves a connection's line, dots and label (used for the generator).
+function placeLink(name, slot) {
+    const link = IG_LINKS[name];
+    link.from = slot.from; link.to = slot.to; link.label = slot.label; link.anchor = slot.anchor;
+    const group = document.getElementById('ig_link_' + name);
+    const line = group.querySelector('line');
+    line.setAttribute('x1', slot.from[0]); line.setAttribute('y1', slot.from[1]);
+    line.setAttribute('x2', slot.to[0]);   line.setAttribute('y2', slot.to[1]);
+    for (let i = 0; i < IG_DOTS; i++) {
+        const t = (i + 0.5) / IG_DOTS;
+        const dot = document.getElementById('ig_' + name + '_dot_' + i);
+        dot.setAttribute('cx', slot.from[0] + (slot.to[0] - slot.from[0]) * t);
+        dot.setAttribute('cy', slot.from[1] + (slot.to[1] - slot.from[1]) * t);
+    }
+    const text = document.getElementById('ig_' + name + '_txt');
+    text.setAttribute('x', slot.label[0]); text.setAttribute('y', slot.label[1]);
+    text.style.textAnchor = slot.anchor;
+}
+
+function setVisible(id, visible) {
+    const element = document.getElementById(id);
+    if (element) element.style.display = visible ? '' : 'none';
+}
+
 // Updates the graphic from the 'current' query result (see main.js).
 function updateInfoGraphic(stats) {
     createFlowElements();
+    const offGrid = stats["system"] === "off_grid";
+    const hasMeter = stats["has_grid_meter"] !== false;
+    const hasGenerator = !!stats["has_generator"];
+    const generator = stats["generator_power_w"] || 0;
+
+    // Off-grid: no grid. A generator takes the grid's place on the left;
+    // alongside a grid it sits bottom-left.
+    setVisible('ig_node_grid', !offGrid);
+    setVisible('ig_link_grid', !offGrid);
+    setVisible('ig_node_generator', hasGenerator);
+    setVisible('ig_link_generator', hasGenerator);
+    const generatorSlot = offGrid ? IG_GENERATOR_SLOTS.left : IG_GENERATOR_SLOTS.bottom;
+    if (hasGenerator) {
+        placeLink('generator', generatorSlot);
+        document.getElementById('ig_node_generator').setAttribute('transform',
+            'translate(' + generatorSlot.center[0] + ',' + generatorSlot.center[1] + ')');
+    }
+    setFlow('generator', hasGenerator && generator > IG_THRESHOLD_W ? 1 : 0,
+        generator, IG_COLORS.generator);
+
+    // Without a grid meter the grid values are unknown, not zero
+    const note = document.getElementById('dash_no_meter_note');
+    if (note) note.style.display = (!offGrid && !hasMeter) ? '' : 'none';
     const pv = stats["currently_produced_w"] || 0;
     const gridImport = stats["currently_consumed_grid_w"] || 0;
     const gridExport = stats["currently_fed_in_w"] || 0;
@@ -148,7 +208,11 @@ function updateInfoGraphic(stats) {
     setFlow('pv', pv > IG_THRESHOLD_W ? 1 : 0, pv, IG_COLORS.pv);
 
     // Grid <-> inverter
-    if (gridImport > IG_THRESHOLD_W)
+    if (offGrid)
+        setFlow('grid', 0, 0, null);
+    else if (!hasMeter)
+        setNoMeter();
+    else if (gridImport > IG_THRESHOLD_W)
         setFlow('grid', 1, gridImport, IG_COLORS.grid_import);
     else if (gridExport > IG_THRESHOLD_W)
         setFlow('grid', -1, gridExport, IG_COLORS.grid_export);
@@ -159,7 +223,8 @@ function updateInfoGraphic(stats) {
     setFlow('house', load > IG_THRESHOLD_W ? 1 : 0, load, IG_COLORS.house);
 
     // Inverter <-> battery
-    updateBatteryNode(hasBattery, battery, stats["battery_soc_percent"]);
+    updateBatteryNode(hasBattery, battery, stats["battery_soc_percent"],
+        hasGenerator && generatorSlot === IG_GENERATOR_SLOTS.bottom);
     if (hasBattery && battery > IG_THRESHOLD_W)
         setFlow('battery', 1, battery, IG_COLORS.battery_charge);
     else if (hasBattery && battery < -IG_THRESHOLD_W)
@@ -168,15 +233,24 @@ function updateInfoGraphic(stats) {
         setFlow('battery', 0, 0, null);
 }
 
+// Grid connection without a meter: grey "no meter" label, no flow.
+function setNoMeter() {
+    gFlowDirection['grid'] = 0;
+    const text = document.getElementById('ig_grid_txt');
+    text.textContent = getChartString('ig_no_meter');
+    text.style.fill = '#95a5a6';
+}
+
 // Shows/hides the battery and its connection, and fills in SoC and state.
-// Without a battery the graphic is cropped to the top three rows.
-function updateBatteryNode(hasBattery, batteryW, soc) {
+// Without anything in the bottom row (battery or bottom-left generator)
+// the graphic is cropped to the top three rows.
+function updateBatteryNode(hasBattery, batteryW, soc, bottomGenerator) {
     const node = document.getElementById('battery_node');
     const link = document.getElementById('ig_link_battery');
     const svg = document.getElementById('svg5');
     node.style.display = hasBattery ? '' : 'none';
     if (link) link.style.display = hasBattery ? '' : 'none';
-    svg.setAttribute('viewBox', hasBattery ? '0 0 90 90' : '0 0 90 53');
+    svg.setAttribute('viewBox', (hasBattery || bottomGenerator) ? '0 0 90 90' : '0 0 90 53');
     if (!hasBattery) return;
 
     const level = Math.max(0, Math.min(100, soc ?? 0));

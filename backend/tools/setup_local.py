@@ -202,6 +202,15 @@ def _date(value):
     return value
 
 
+def _yes_no(value):
+    value = value.strip().lower()
+    if value in ('y', 'yes', 'true', '1'):
+        return True
+    if value in ('n', 'no', 'false', '0'):
+        return False
+    raise ValueError("enter yes or no")
+
+
 def _system(value):
     value = value.lower().replace('-', '_')
     if value not in ('on_grid', 'hybrid', 'off_grid'):
@@ -260,9 +269,18 @@ def wizard(discovery=True):
 
     # Deye/Sunsynk models supported here are all battery hybrids.
     default_system = 'hybrid' if device in ('Deye', 'Sunsynk') else 'on_grid'
-    text = set_in_block(text, 'device', 'system', ask(
-        "System type (on_grid, hybrid = with battery, off_grid)",
-        default_system, _system))
+    system = ask("System type (on_grid, hybrid = with battery, off_grid)",
+                 default_system, _system)
+    text = set_in_block(text, 'device', 'system', system)
+    # A generator is common off-grid and on hybrids with a GEN port.
+    if system in ('off_grid', 'hybrid'):
+        text = set_in_block(text, 'device', 'generator', ask(
+            "Generator connected to the inverter? (yes/no)", 'no', _yes_no))
+    # Fronius has its own has_meter setting; for other on-grid inverters
+    # without a grid/smart meter the dashboard shows a note.
+    if system != 'off_grid' and device != 'Fronius':
+        if not ask("Grid (smart) meter / CT clamp installed? (yes/no)", 'yes', _yes_no):
+            text = set_in_block(text, 'device', 'grid_meter', False)
 
     today = datetime.date.today().isoformat()
     text = set_in_block(text, 'device', 'start_date',

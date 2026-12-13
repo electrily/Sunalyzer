@@ -270,12 +270,14 @@ DATA_FIELDS = (
 #   total_energy_battery_charged_kwh     lifetime energy into the battery
 #   total_energy_battery_discharged_kwh  lifetime energy out of the battery
 #   total_energy_imported_kwh            lifetime energy bought from the grid
+#   current_power_generator_kw           power supplied by a generator
 OPTIONAL_FIELDS = (
     'battery_soc_percent',
     'current_power_battery_kw',
     'total_energy_battery_charged_kwh',
     'total_energy_battery_discharged_kwh',
     'total_energy_imported_kwh',
+    'current_power_generator_kw',
 )
 
 
@@ -300,7 +302,8 @@ def apply_readings(device, name, *,
                    battery_power_w=None,
                    battery_soc_percent=None,
                    total_battery_charged_kwh=None,
-                   total_battery_discharged_kwh=None):
+                   total_battery_discharged_kwh=None,
+                   generator_power_w=None):
     '''Maps raw readings onto Sunalyzer's data model.
 
     grid_power_w is signed: positive = importing from the grid,
@@ -318,6 +321,8 @@ def apply_readings(device, name, *,
         None if battery_power_w is None else battery_power_w * 0.001)
     device.total_energy_battery_charged_kwh = total_battery_charged_kwh
     device.total_energy_battery_discharged_kwh = total_battery_discharged_kwh
+    device.current_power_generator_kw = (
+        None if generator_power_w is None else max(generator_power_w, 0.0) * 0.001)
 
     if total_consumed_kwh is None:
         if total_imported_kwh is None:
@@ -375,6 +380,8 @@ class ModbusInverter:
 
     def __init__(self, config):
         self.cfg = config.config_data[self.CONFIG_KEY]
+        # General settings (device:system, device:generator, ...)
+        self.device_cfg = config.config_data.get('device') or {}
         self.configure(self.cfg)
         self.transport = make_transport(
             self.cfg, self.TRANSPORTS, self.DEFAULT_CONNECTION, self.NAME)

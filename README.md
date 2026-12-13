@@ -205,11 +205,13 @@ Sunsynk/Deye/Sol-Ark hybrid inverters (single- and three-phase) are read locally
 | ----------------------------- | ------------------------------------------------------------------------------------------------- |
 | device:system                 | "auto" (default), "on_grid", "hybrid" or "off_grid". Auto picks hybrid when the device reports a battery. |
 | sunsynk::has_battery          | Deye/Sunsynk only. Default true; set false for a hybrid without a battery connected.              |
+| device:generator              | true if a generator is connected to the inverter (default false). Deye/Sunsynk read its power from the GEN port; the dashboard shows it in the power-flow diagram. |
+| device:grid_meter             | Set false when there is no grid/smart meter or CT clamp. The dashboard then notes that grid import, feed-in and house consumption are estimates. Fronius uses `fronius:has_meter` instead. |
 
 When the inverter reports a battery and its grid import counter (currently Deye/Sunsynk), Sunalyzer:
 
 * shows the battery wherever energy flows are shown:
-  * **Dashboard → Current**: a power-flow diagram with the inverter in the middle and solar panels, grid, battery and house connected to it. Every connection shows the direction of the power with moving dots and the power in watts (grid import purple, export blue, battery charging green, discharging red). The battery shows its state of charge and Charging / Discharging / Idle; without a battery it is left out;
+  * **Dashboard → Current**: a power-flow diagram with the inverter in the middle and solar panels, grid, battery and house connected to it. Every connection shows the direction of the power with moving dots and the power in watts (grid import purple, export blue, battery charging green, discharging red). The battery shows its state of charge and Charging / Discharging / Idle; without a battery it is left out. Off-grid the grid is left out, and a generator (`device:generator`) is shown in its place; alongside a grid the generator sits bottom-left. Without a grid meter the grid connection reads "no meter" and a note explains that the figures are estimates;
   * **Dashboard → Today / All Time**: battery charged and discharged rows, plus a **Battery** card (state of charge, charging/discharging power, today's totals);
   * **Last 24 hours** and **Course of the day** charts: battery power (above zero charging, below zero discharging) and state of charge on a second axis;
   * **History**: a Battery card per day/month/year (charged, discharged, discharged/charged ratio) and a charged/discharged bar chart;

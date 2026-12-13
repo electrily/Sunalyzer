@@ -21,6 +21,8 @@ device:
   type:        Dummy       # Name of the device to load (must match an existing device .py file/class)
   start_date:  2020-08-01  # The start of operation (YYYY-MM-DD)
   system:      auto        # auto | on_grid | hybrid | off_grid (auto: hybrid if a battery is reported)
+  generator:   false       # true if a generator is connected to the inverter (e.g. Deye GEN port)
+  # grid_meter: false      # set if there is no grid/smart meter or CT clamp (dashboard then notes estimates)
 
 # Device specific settings. These depend on the selected device adapter
 # Enable if you want to use Fronius hardware

@@ -58,6 +58,7 @@ REGISTER_MAPS = {
         'battery_power': _power(190),
         'total_battery_charge': _energy(72),
         'total_battery_discharge': _energy(74),
+        'generator_power': _power(166),  # GEN port power
     },
     'three_phase': {
         'total_pv': _energy(534),
@@ -71,6 +72,7 @@ REGISTER_MAPS = {
         'battery_power': _power(590),
         'total_battery_charge': _energy(516),
         'total_battery_discharge': _energy(518),
+        'generator_power': _power(667),  # GEN port power, all phases
     },
 }
 
@@ -103,6 +105,8 @@ class Sunsynk(ModbusInverter):
         # All Sunsynk/Deye models here are hybrids; set has_battery: false
         # when no battery is connected (SoC/battery registers then read 0).
         self.has_battery = bool(cfg.get('has_battery', True))
+        # Generator on the inverter's GEN port (device: generator: true)
+        self.has_generator = bool(self.device_cfg.get('generator', False))
 
     def read_values(self, transport):
         m = self.registers
@@ -124,4 +128,6 @@ class Sunsynk(ModbusInverter):
                 total_battery_charged_kwh=m['total_battery_charge'].read(transport),
                 total_battery_discharged_kwh=m['total_battery_discharge'].read(transport),
             )
+        if self.has_generator:
+            values['generator_power_w'] = m['generator_power'].read(transport) * s
         return values
