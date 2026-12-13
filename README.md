@@ -62,6 +62,8 @@ Brand coverage follows the brands supported by popular monitoring apps (Sungrow,
 | Growatt ShineWiFi-X / ShineLAN-X               | No             | Cloud-only. Use RS485 or a gateway.                                  |
 | GoodWe WiFi Kit, LAN Kit, WiFi/LAN Kit-20, Ezlink3000 | Yes     | UDP 8899 by default; newer modules also accept Modbus TCP on 502.    |
 
+To check a new inverter before starting Sunalyzer, run `python backend/tools/probe_device.py` from the repository root. It reads the device configured in `data/config.yml` once and prints the decoded values and the raw registers behind them. It only reads, and never touches the database.
+
 Any inverter with an RS485 Modbus port can also be reached over the network with an RS485-to-Ethernet/WiFi gateway (e.g. Elfin EW11, Waveshare) using `connection: modbus_tcp`.
 
 Contributions for the support of additional devices are welcome. Please feel free to reach out to me or submit a pull request directly.
@@ -81,6 +83,42 @@ Sunalyzer comes as a self contained and easy to set up Docker container. Thus it
   * The container exposes a volume called *data*. Map this to the *data* folder on your host system created in step 1.
 5. Make sure your data folder is regularily backed up as it contains the data base!
 6. Start the container. Done!
+
+### Quick start: run from source on a laptop (macOS / Linux)
+
+Handy for trying Sunalyzer on a laptop on the same network as your inverter, without Docker. You need Python 3 (on macOS: `brew install python@3.12`) and git.
+
+```bash
+git clone -b feature/multi-brand-inverters https://github.com/electrily/Sunalyzer.git
+```
+
+```bash
+Sunalyzer/local_testing/run-local.sh
+```
+
+That one script does everything and can be started from any folder:
+
+1. Creates a Python environment in `.venv` and installs the requirements (first run, or when `requirements.txt` changes).
+2. On the first run, creates `data/config.yml` by asking a few questions: inverter type, the date the system started producing, your electricity prices and time zone. For Deye, Sunsynk and Solis with a Solarman WiFi/LAN dongle, it finds the dongle on the network, fills in its IP address and logger serial, and for Deye/Sunsynk detects single- or three-phase and LV/HV from the inverter. Other inverter types get a note on which settings to fill in.
+3. On later runs, finds the dongle again and updates its IP address in `data/config.yml` if the router gave it a new one. Nothing else in the config is changed.
+4. Reads the inverter once and prints the values (the probe), and stops with an explanation if it can't.
+5. Starts the backend (grabber) and frontend (web server), and shows the grabber log from its first line in the same terminal, with one reading (PV, load, grid, feed-in) logged per minute.
+
+Open the address it prints (http://localhost:5001; port 5000 is taken by AirPlay on macOS). Press **Ctrl-C** once to stop everything. Your data stays in `data/db.sqlite` and is picked up again next time.
+
+| Command | What it does |
+| ------- | ------------ |
+| `local_testing/run-local.sh` | Set up if needed, then run. Use this every time. |
+| `local_testing/run-local.sh --reconfigure` | Back up `data/config.yml` and ask the setup questions again. |
+| `local_testing/run-local.sh --no-discovery` | Skip the network search for the dongle. |
+| `.venv/bin/python backend/tools/probe_device.py` | Read the inverter once and show decoded and raw values. |
+| `.venv/bin/python backend/tools/discover_solarman.py 192.168.x.255` | List Solarman dongles on your network. |
+
+Tips:
+* The laptop must be on the same network as the dongle (not a phone hotspot or VPN).
+* On macOS, if you see `No route to host`, allow your terminal app under **System Settings → Privacy & Security → Local Network**, then reopen it.
+* Data is only collected while the laptop is awake. Run `caffeinate -i` in another terminal during longer tests.
+* Logs: `data/grabber.log` and `data/server.log`. Set `logging: verbose` in `data/config.yml` to see every value read.
 
 ### Using Docker Compose
 
