@@ -1,49 +1,81 @@
 #!/usr/bin/env bash
-# Runs Sunalyzer from source without Docker (macOS / Linux).
-# Works from any folder. Starts the grabber and the web server, shows the
-# grabber log, and stops both on Ctrl-C.
+# One command to set up and run Sunalyzer from source (macOS / Linux), from
+# any folder:
 #
-# First time only:  python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
-#                   mkdir -p data && cp templates/config.yml data/config.yml  (then edit it)
+#   local_testing/run-local.sh                 set up if needed, then run
+#   local_testing/run-local.sh --reconfigure   answer the setup questions again
+#   local_testing/run-local.sh --no-discovery  skip the network search
+#
+# Steps: create .venv and install requirements (first run or when
+# requirements.txt changes) -> create data/config.yml with a few questions
+# (first run) or update the data logger's IP if it moved -> check the
+# inverter with the probe tool -> start the grabber (backend) and web server
+# (frontend) and follow the grabber log. Ctrl-C stops everything.
 set -u
 cd "$(dirname "$0")/.." || exit 1
+ROOT=$(pwd)
 
+# --- 1. Python environment ---------------------------------------------------
 if [ ! -x .venv/bin/python ]; then
-    echo "No .venv found in $(pwd). Create it first:"
-    echo "  python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt"
-    exit 1
+    PYTHON=$(command -v python3.12 || command -v python3 || true)
+    if [ -z "$PYTHON" ]; then
+        echo "Python 3 not found. On macOS: brew install python@3.12"
+        exit 1
+    fi
+    echo "Creating Python environment in .venv with $PYTHON ..."
+    "$PYTHON" -m venv .venv || exit 1
 fi
-if [ ! -f data/config.yml ]; then
-    echo "No data/config.yml found. Copy templates/config.yml there and edit it."
+PY="$ROOT/.venv/bin/python"
+if [ ! -f .venv/.requirements-installed ] || [ requirements.txt -nt .venv/.requirements-installed ]; then
+    echo "Installing Python requirements ..."
+    "$PY" -m pip install -q --disable-pip-version-check -r requirements.txt || exit 1
+    touch .venv/.requirements-installed
+fi
+
+# --- 2. Refuse to run twice --------------------------------------------------
+if pgrep -f "backend/(grabber|server)\.py" >/dev/null; then
+    echo "Sunalyzer already seems to be running (grabber or server):"
+    pgrep -fl "backend/(grabber|server).py"
+    echo "Stop it first (Ctrl-C in its terminal), then run this again."
     exit 1
 fi
 
-PY=.venv/bin/python
-echo "Checking the device with the probe tool..."
-if ! $PY backend/tools/probe_device.py; then
+# --- 3. Configuration and data logger discovery ------------------------------
+"$PY" backend/tools/setup_local.py "$@" || exit 1
+
+# --- 4. Check the inverter before starting -----------------------------------
+echo
+echo "Checking the inverter ..."
+if ! "$PY" backend/tools/probe_device.py; then
     echo
-    echo "The device could not be read; not starting Sunalyzer."
+    echo "The inverter could not be read; not starting Sunalyzer."
     echo "On macOS, 'No route to host' usually means this terminal app lacks"
     echo "Local Network permission (System Settings > Privacy & Security)."
     exit 1
 fi
 
-PORT=$($PY -c "import yaml; print(yaml.safe_load(open('data/config.yml'))['server']['port'])")
+# --- 5. Start backend, frontend and log tail ---------------------------------
+PORT=$("$PY" -c "import yaml; print(yaml.safe_load(open('data/config.yml'))['server']['port'])")
 touch data/grabber.log
-$PY backend/grabber.py & GRABBER=$!
-$PY backend/server.py & SERVER=$!
-trap 'echo; echo "Stopping..."; kill $GRABBER $SERVER 2>/dev/null; wait; exit 0' INT TERM
+"$PY" "$ROOT/backend/grabber.py" & GRABBER=$!
+"$PY" "$ROOT/backend/server.py" & SERVER=$!
+tail -n 0 -f data/grabber.log & TAIL=$!
+stop() {
+    echo
+    echo "Stopping Sunalyzer ..."
+    kill $GRABBER $SERVER $TAIL 2>/dev/null
+    wait 2>/dev/null
+    exit "${1:-0}"
+}
+trap 'stop 0' INT TERM
 
 echo
-echo "Sunalyzer is running: http://localhost:$PORT  (Ctrl-C to stop)"
-echo "Grabber log (data/grabber.log):"
-tail -n 0 -f data/grabber.log & TAIL=$!
-trap 'echo; echo "Stopping..."; kill $GRABBER $SERVER $TAIL 2>/dev/null; wait; exit 0' INT TERM
+echo "Sunalyzer is running: http://localhost:$PORT   (Ctrl-C to stop)"
+echo "Following data/grabber.log (web server log: data/server.log)"
 
-# Exit if either process dies.
+# Stop everything if either process dies.
 while kill -0 $GRABBER 2>/dev/null && kill -0 $SERVER 2>/dev/null; do
     sleep 2
 done
 echo "A Sunalyzer process stopped unexpectedly; see data/grabber.log and data/server.log."
-kill $GRABBER $SERVER $TAIL 2>/dev/null
-exit 1
+stop 1
