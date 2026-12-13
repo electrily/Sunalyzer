@@ -176,6 +176,22 @@
                                                 id="dot_pv_home_3" cx="41" cy="34" r="2" />
                                             <circle style="fill:#e67e22;fill-opacity:1;stroke:none;stroke-width:3.07539"
                                                 id="dot_pv_home_4" cx="38" cy="39" r="2" />
+                                            <!-- Battery node: shown only when the device reports a battery -->
+                                            <g id="battery_node" style="display:none">
+                                                <circle style="fill:#27ae60" id="dot_home_batt_1" cx="42.5" cy="53" r="1.3" />
+                                                <circle style="fill:#27ae60" id="dot_home_batt_2" cx="45" cy="53" r="1.3" />
+                                                <circle style="fill:#27ae60" id="dot_home_batt_3" cx="47.5" cy="53" r="1.3" />
+                                                <rect id="batt_cap" x="52.5" y="44.6" width="4" height="1.6" rx="0.4"
+                                                    style="fill:#7f8c8d" />
+                                                <rect id="batt_body" x="50" y="46.2" width="9" height="14" rx="1.2"
+                                                    style="fill:#ecf0f1;stroke:#7f8c8d;stroke-width:0.7" />
+                                                <rect id="batt_level" x="50.8" y="60.2" width="7.4" height="0" rx="0.6"
+                                                    style="fill:#27ae60" />
+                                                <text id="txt_batt_soc" x="54.5" y="54.6"
+                                                    style="font-size:3.2px;font-family:sans-serif;text-anchor:middle;fill:#2c3e50;font-weight:bold">0%</text>
+                                                <text id="txt_batt_power" x="54.5" y="43.4"
+                                                    style="font-size:3.4px;font-family:sans-serif;text-anchor:middle;fill:#27ae60">0 W</text>
+                                            </g>
                                             <g id="g3651" transform="matrix(0.031552,0,0,0.031552,44.9506,4)">
                                                 <path style="fill:#e67e22;fill-opacity:0.68000001"
                                                     d="M 508,254 C 508,394.4 394.4,508 254,508 113.6,508 0,394.4 0,254 0,113.6 113.6,0 254,0 c 110.8,0 204.8,70.8 239.6,169.6 7.6,21.2 12,43.6 13.6,66.8 0.8,6 0.8,11.6 0.8,17.6 z"
@@ -1057,6 +1073,18 @@
                                                 <td style="text-align:right" id="dash_today_fed_in">0.0</td>
                                                 <td>Wh</td>
                                             </tr>
+                                            <tr id="dash_row_today_batt_charged" class="d-none">
+                                                <td><i class="fas fa-battery-full me-1"></i></td>
+                                                <td id="dash_text_today_batt_charged">Battery charged</td>
+                                                <td style="text-align:right" id="dash_today_batt_charged">0.0</td>
+                                                <td>Wh</td>
+                                            </tr>
+                                            <tr id="dash_row_today_batt_discharged" class="d-none">
+                                                <td><i class="fas fa-battery-quarter me-1"></i></td>
+                                                <td id="dash_text_today_batt_discharged">Battery discharged</td>
+                                                <td style="text-align:right" id="dash_today_batt_discharged">0.0</td>
+                                                <td>Wh</td>
+                                            </tr>
                                             <tr>
                                                 <td><i class="fas fa-leaf me-1"></i></td>
                                                 <td id="dash_text_today_autarky">Autarky</td>
@@ -1100,6 +1128,18 @@
                                                 <td><i class="fas fa-plug-circle-bolt me-1"></i></td>
                                                 <td id="dash_text_all_time_fed_in">Fed in</td>
                                                 <td style="text-align:right" id="dash_all_time_fed_in">0.0</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr id="dash_row_all_time_batt_charged" class="d-none">
+                                                <td><i class="fas fa-battery-full me-1"></i></td>
+                                                <td id="dash_text_all_time_batt_charged">Battery charged</td>
+                                                <td style="text-align:right" id="dash_all_time_batt_charged">0.0</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr id="dash_row_all_time_batt_discharged" class="d-none">
+                                                <td><i class="fas fa-battery-quarter me-1"></i></td>
+                                                <td id="dash_text_all_time_batt_discharged">Battery discharged</td>
+                                                <td style="text-align:right" id="dash_all_time_batt_discharged">0.0</td>
                                                 <td>kWh</td>
                                             </tr>
                                             <tr>
@@ -1271,6 +1311,51 @@
                                                 <td id="statistics_text_avg_daily_prod">Average daily production</td>
                                                 <td style="text-align:right" id="statistics_value_avg_daily_prod">0.0
                                                 </td>
+                                                <td>kWh</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Column Battery (hidden without battery data) -->
+                        <div class="col-xl-6" id="stats_col_battery" style="display:none">
+                            <div class="card mb-4">
+                                <div class="card-header h5">
+                                    <span id="stats_card_battery">Battery</span>
+                                </div>
+                                <div class="card-body">
+                                    <table class="table table-borderless">
+                                        <tbody>
+                                            <tr>
+                                                <td><i class="fas fa-battery-full me-1"></i></td>
+                                                <td id="statistics_text_batt_charged">Total charged</td>
+                                                <td style="text-align:right" id="statistics_value_batt_charged">...</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-battery-quarter me-1"></i></td>
+                                                <td id="statistics_text_batt_discharged">Total discharged</td>
+                                                <td style="text-align:right" id="statistics_value_batt_discharged">...</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-rotate me-1"></i></td>
+                                                <td id="statistics_text_batt_ratio">Discharged / charged</td>
+                                                <td style="text-align:right" id="statistics_value_batt_ratio">...</td>
+                                                <td>%</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-calendar-day me-1"></i></td>
+                                                <td id="statistics_text_batt_avg_daily">Average daily discharge</td>
+                                                <td style="text-align:right" id="statistics_value_batt_avg_daily">...</td>
+                                                <td>kWh</td>
+                                            </tr>
+                                            <tr>
+                                                <td><i class="fas fa-trophy me-1"></i></td>
+                                                <td id="statistics_text_batt_best_day">Highest daily discharge</td>
+                                                <td style="text-align:right" id="statistics_value_batt_best_day">...</td>
                                                 <td>kWh</td>
                                             </tr>
                                         </tbody>
@@ -1464,6 +1549,37 @@
                                     </div>
                                 </div>
 
+                                <!-- Card Battery (hidden without battery data) -->
+                                <div class="card mb-4" id="history_card_battery_container" style="display:none">
+                                    <div class="card-header h5">
+                                        <span id="history_card_battery">Battery</span>
+                                    </div>
+                                    <div class="card-body">
+                                        <table class="table table-borderless">
+                                            <tbody>
+                                                <tr>
+                                                    <td><i class="fas fa-battery-full me-1"></i></td>
+                                                    <td id="history_text_batt_charged">Charged</td>
+                                                    <td style="text-align:right" id="history_stat_batt_charged">0.0</td>
+                                                    <td>kWh</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><i class="fas fa-battery-quarter me-1"></i></td>
+                                                    <td id="history_text_batt_discharged">Discharged</td>
+                                                    <td style="text-align:right" id="history_stat_batt_discharged">0.0</td>
+                                                    <td>kWh</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><i class="fas fa-rotate me-1"></i></td>
+                                                    <td id="history_text_batt_efficiency">Discharged / charged</td>
+                                                    <td style="text-align:right" id="history_stat_batt_efficiency">-</td>
+                                                    <td>%</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
                                 <!-- Card Earnings -->
                                 <div class="card mb-4">
                                     <div class="card-header h5">
@@ -1522,6 +1638,18 @@
                                         </div>
                                         <div class="card-body">
                                             <canvas id="chart_history_details_consumption" height="250"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Battery graph: charged / discharged per period (hidden without data) -->
+                                <div class="col-sm" id="history_card_graph_battery" style="display:none">
+                                    <div class="card mb-4">
+                                        <div class="card-header h5">
+                                            <span id="history_card_graph_battery_text">Battery</span>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="chart_history_details_battery" height="250"></canvas>
                                         </div>
                                     </div>
                                 </div>

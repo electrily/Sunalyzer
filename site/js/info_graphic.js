@@ -3,6 +3,7 @@ var gInfoGraphicEnabled = false;
 var gShowPvToGrid = false;
 var gShowPvToHome = false;
 var gShowGridToHome = false;
+var gBatteryFlow = 0;  // 1 = charging (home -> battery), -1 = discharging, 0 = idle
 
 window.onload = function start() {
     updateInfoGraphic(0, 0, 0);
@@ -53,6 +54,23 @@ window.onload = function start() {
        SVG('#dot_grid_home_3').opacity(0.0);
        SVG('#dot_grid_home_4').opacity(0.0);
        SVG('#txt_grid_home').opacity(0.0);
+    }
+
+    // Home <-> battery
+    if (gBatteryFlow > 0) {
+       animate("dot_home_batt_1", 0);
+       animate("dot_home_batt_2", 75);
+       animate("dot_home_batt_3", 150);
+    }
+    else if (gBatteryFlow < 0) {
+       animate("dot_home_batt_3", 0);
+       animate("dot_home_batt_2", 75);
+       animate("dot_home_batt_1", 150);
+    }
+    else {
+       SVG('#dot_home_batt_1').opacity(0.0);
+       SVG('#dot_home_batt_2').opacity(0.0);
+       SVG('#dot_home_batt_3').opacity(0.0);
     }
 
     // PV to home
@@ -107,4 +125,46 @@ window.onload = function start() {
     else {
        gShowPvToHome = false;
     }
+ }
+
+
+ // Battery node. batteryW: + charging / - discharging; soc in %.
+ // hasBattery false hides the node.
+ function updateInfoGraphicBattery(hasBattery, batteryW, soc) {
+    const node = document.getElementById('battery_node');
+    if (!hasBattery) {
+       node.style.display = 'none';
+       gBatteryFlow = 0;
+       return;
+    }
+    node.style.display = '';
+
+    const level = Math.max(0, Math.min(100, soc ?? 0));
+    const fullHeight = 13.2;
+    const height = fullHeight * level / 100.0;
+    const bar = document.getElementById('batt_level');
+    bar.setAttribute('height', height.toFixed(2));
+    bar.setAttribute('y', (60.2 - 0.4 - height).toFixed(2));
+    bar.style.fill = level < 20 ? '#e74c3c' : (level < 50 ? '#f39c12' : '#27ae60');
+    document.getElementById('txt_batt_soc').textContent = Math.round(level) + '%';
+
+    const power = Math.round(batteryW ?? 0);
+    const text = document.getElementById('txt_batt_power');
+    if (power > 20) {
+       gBatteryFlow = 1;
+       text.textContent = power + ' W';
+       text.style.fill = '#27ae60';
+    }
+    else if (power < -20) {
+       gBatteryFlow = -1;
+       text.textContent = (-power) + ' W';
+       text.style.fill = '#c0392b';
+    }
+    else {
+       gBatteryFlow = 0;
+       text.textContent = '';
+    }
+    for (const i of [1, 2, 3])
+       document.getElementById('dot_home_batt_' + i).style.fill =
+          gBatteryFlow < 0 ? '#c0392b' : '#27ae60';
  }

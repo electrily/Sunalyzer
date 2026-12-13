@@ -20,6 +20,11 @@ Branched from `feature/multi-brand-inverters`, now tracking `main`.
   estimate.
 - UI: Battery card on the dashboard (SoC bar, charging/discharging power,
   today's charge/discharge), fed-in rows hidden off-grid; EN/DE/FR.
+- UI, phase 1b: battery node in the Current diagram; charged/discharged
+  rows in Today and All Time; battery power + SoC series in the 24 h and
+  day charts (per-minute data in `battery_real_time` / `battery_high_res`);
+  history Battery card and charged/discharged bar chart; Statistics battery
+  card. Everything battery-related is hidden without battery data.
 
 ## Still open (phase 2)
 

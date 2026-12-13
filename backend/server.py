@@ -142,6 +142,22 @@ def get_ext_values(db, table, date_string):
     return result
 
 
+def merge_battery_high_res(db, day_string, high_res_json):
+    '''Appends [battery_kw, soc] to each [time, produced, consumed,
+    fed_in] entry of a day, matched by time. Unchanged without battery data.'''
+    if not high_res_json or not table_exists(db, "battery_high_res"):
+        return high_res_json
+    rows = db.execute("SELECT hrvalues FROM battery_high_res WHERE date=?",
+                      (day_string,))
+    if not rows or not rows[0][0]:
+        return high_res_json
+    battery = {entry[0]: entry[1:]
+               for entry in json.loads("[" + rows[0][0].rstrip(",") + "]")}
+    merged = [entry + battery.get(entry[0], [None, None])
+              for entry in json.loads(high_res_json)]
+    return json.dumps(merged)
+
+
 def split_consumption(produced, consumed, fed_in, imported, system):
     '''Splits consumption into (self-supplied, from grid) in kWh.
 
@@ -280,7 +296,34 @@ def get_json_data_statistics():
         "highest_production_w": rows_highest_prod[0][2] * 1000.0,
         "highest_production_date": rows_highest_prod[0][1],
     }
+    data.update(get_battery_statistics(db))
     return json.dumps(data)
+
+
+def get_battery_statistics(db):
+    '''Lifetime battery figures for the statistics page ({} without data).'''
+    totals = get_ext_values(db, "all_time", "all_time")
+    if totals["batt_charged"] is None or totals["batt_discharged"] is None:
+        return {}
+    days = db.execute(
+        "SELECT date, batt_discharged_b - batt_discharged_a AS discharged "
+        "FROM ext_days WHERE batt_discharged_a IS NOT NULL "
+        "AND batt_discharged_b IS NOT NULL")
+    result = {
+        "battery_total_charged_kwh": totals["batt_charged"],
+        "battery_total_discharged_kwh": totals["batt_discharged"],
+        "battery_discharge_ratio_percent": (
+            totals["batt_discharged"] / totals["batt_charged"] * 100.0
+            if totals["batt_charged"] > 0 else None),
+        "battery_days_recorded": len(days),
+        "battery_avg_daily_discharged_kwh": (
+            sum(d[1] for d in days) / len(days) if days else None),
+    }
+    if days:
+        best = max(days, key=lambda d: d[1])
+        result["battery_best_day_date"] = best[0]
+        result["battery_best_day_discharged_kwh"] = best[1]
+    return result
 
 
 # Returns JSON response containing available years
@@ -335,6 +378,14 @@ def get_json_data_real_time(hours):
     db = Database("data/db.sqlite")
     rows = db.execute(f"SELECT * FROM real_time "
                       f"ORDER BY ID DESC LIMIT {num_results}")
+    # Battery minutes are written together with real_time, so the newest
+    # N rows of both tables line up. Appends [battery_kw, soc] (or nulls
+    # for minutes before battery data existed).
+    if table_exists(db, "battery_real_time"):
+        batt = db.execute(f"SELECT power_kw, soc FROM battery_real_time "
+                          f"ORDER BY ID DESC LIMIT {num_results}")
+        rows = [list(row) + (list(batt[i]) if i < len(batt) else [None, None])
+                for i, row in enumerate(rows)]
     return json.dumps(rows)
 
 
@@ -388,6 +439,8 @@ def get_json_data_history(table, search_date):
             if hrdata[-1] == ',':
                 hrdata = hrdata[:-1]
             daily_high_res_data = "[" + hrdata + "]"
+            daily_high_res_data = merge_battery_high_res(
+                db, search_date, daily_high_res_data)
 
     # Build response data
     data = {

@@ -216,6 +216,34 @@ def insert_ext_values(db, table_name, date_string, values):
                    params + [date_string])
 
 
+def insert_battery_minute(db, day_string, time_string, soc, power_kw):
+    '''Stores the per-minute battery values for the 24h and day charts.
+
+    battery_real_time mirrors real_time (one row per minute, last 24 h);
+    battery_high_res mirrors high_res (one JSON-ish list per day).'''
+    db.execute("CREATE TABLE IF NOT EXISTS battery_real_time "
+               "(ID INTEGER PRIMARY KEY AUTOINCREMENT, time STRING, "
+               "power_kw REAL, soc REAL)")
+    db.execute("INSERT INTO battery_real_time (time, power_kw, soc) "
+               "VALUES (?, ?, ?)", (time_string, power_kw, soc))
+    db.execute(f"DELETE FROM battery_real_time WHERE ID IN ("
+               f"SELECT ID FROM battery_real_time ORDER BY ID DESC "
+               f"LIMIT -1 OFFSET {NUM_REAL_TIME_VALUES})")
+
+    db.execute("CREATE TABLE IF NOT EXISTS battery_high_res "
+               "(date STRING PRIMARY KEY, hrvalues STRING)")
+    entry = (f"[\"{time_string}\",{round(power_kw or 0.0, 3)},"
+             f"{round(soc or 0.0, 1)}],")
+    rows = db.execute("SELECT hrvalues FROM battery_high_res WHERE date=?",
+                      (day_string,))
+    if rows:
+        db.execute("UPDATE battery_high_res SET hrvalues=? WHERE date=?",
+                   (rows[0][0] + entry, day_string))
+    else:
+        db.execute("INSERT INTO battery_high_res VALUES (?, ?)",
+                   (day_string, entry))
+
+
 def insert_battery_current(db, soc, power_kw):
     '''Stores the latest battery state (single row).'''
     db.execute("INSERT OR REPLACE INTO battery_current VALUES ('cur', ?, ?)",
@@ -422,6 +450,12 @@ def update_data(device):
             device.current_power_produced_kw,
             device.current_power_consumed_total_kw,
             device.current_power_fed_in_kw)
+
+        if (getattr(device, "has_battery", False)
+                and device.current_power_battery_kw is not None):
+            insert_battery_minute(db, day_string, time_string,
+                                  device.battery_soc_percent,
+                                  device.current_power_battery_kw)
 
         real_time_seconds_counter = 60  # Reset counter to one minute
 

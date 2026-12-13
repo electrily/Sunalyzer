@@ -196,3 +196,69 @@ def test_existing_db_without_ext_tables_still_works(tmp_path, monkeypatch):
     names = {r[0] for r in sqlite3.connect('data/db.sqlite').execute(
         "SELECT name FROM sqlite_master WHERE type='table'")}
     assert 'ext_days' not in names     # server never creates tables
+
+
+# --- Per-minute battery data, chart merges, statistics ----------------------
+
+def test_real_time_rows_get_battery_columns(db_dir, monkeypatch):
+    db = db_dir
+    grabber.insert_real_time_values(db, "10:00", 1.0, 0.5, 0.0)
+    grabber.insert_battery_minute(db, "2026-01-01", "10:00", 60.0, 0.4)
+    grabber.insert_real_time_values(db, "10:01", 1.1, 0.6, 0.0)
+    grabber.insert_battery_minute(db, "2026-01-01", "10:01", 61.0, -0.2)
+    db.close()
+    monkeypatch.setattr(server, 'config', StatsConfig())
+
+    rows = json.loads(server.get_json_data_real_time(1))
+
+    assert rows[0][1:] == ["10:01", 1.1, 0.6, 0.0, -0.2, 61.0]   # newest first
+    assert rows[1][1:] == ["10:00", 1.0, 0.5, 0.0, 0.4, 60.0]
+    assert rows[2][5:] == [None, None]          # minute before battery data
+
+
+def test_battery_real_time_is_trimmed(db_dir, monkeypatch):
+    db = db_dir
+    monkeypatch.setattr(grabber, 'NUM_REAL_TIME_VALUES', 3)
+    for minute in range(5):
+        grabber.insert_battery_minute(db, "2026-01-01", f"10:0{minute}", 50.0, 0.1)
+    assert db.execute("SELECT COUNT(*) FROM battery_real_time")[0][0] == 3
+
+
+def test_day_high_res_merges_battery_by_time(db_dir, monkeypatch):
+    db = db_dir
+    day = "2026-01-01"
+    for t, batt in (("10:00", 0.4), ("10:01", -0.2)):
+        grabber.insert_high_res_values(db, day, t, 1.0, 0.5, 0.0)
+        grabber.insert_battery_minute(db, day, t, 70.0, batt)
+    grabber.insert_high_res_values(db, day, "10:02", 1.0, 0.5, 0.0)   # no battery
+    merged = json.loads(server.merge_battery_high_res(
+        db, day, '[["10:00",1.0,0.5,0.0],["10:01",1.0,0.5,0.0],["10:02",1.0,0.5,0.0]]'))
+    assert merged[0] == ["10:00", 1.0, 0.5, 0.0, 0.4, 70.0]
+    assert merged[1][4] == -0.2
+    assert merged[2][4:] == [None, None]
+    # Other days and no data are passed through unchanged
+    assert server.merge_battery_high_res(db, "2025-01-01", '[["x",1,2,3]]') == '[["x",1,2,3]]'
+
+
+def test_battery_statistics(db_dir):
+    db = db_dir
+    for day, discharged in (("2026-01-01", (10.0, 14.0)), ("2026-01-02", (14.0, 20.5))):
+        for value in discharged:
+            grabber.insert_ext_values(db, "days", day, {
+                "imported": None, "batt_charged": value + 5, "batt_discharged": value})
+    for charged, discharged in ((0.0, 0.0), (25.0, 20.5)):
+        grabber.insert_ext_values(db, "all_time", "all_time", {
+            "imported": None, "batt_charged": charged, "batt_discharged": discharged})
+
+    stats = server.get_battery_statistics(db)
+
+    assert stats["battery_total_charged_kwh"] == pytest.approx(25.0)
+    assert stats["battery_total_discharged_kwh"] == pytest.approx(20.5)
+    assert stats["battery_discharge_ratio_percent"] == pytest.approx(82.0)
+    assert stats["battery_avg_daily_discharged_kwh"] == pytest.approx(5.25)
+    assert stats["battery_best_day_date"] == "2026-01-02"
+    assert stats["battery_best_day_discharged_kwh"] == pytest.approx(6.5)
+
+
+def test_battery_statistics_empty_without_data(db_dir):
+    assert server.get_battery_statistics(db_dir) == {}

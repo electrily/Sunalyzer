@@ -208,7 +208,12 @@ Sunsynk/Deye/Sol-Ark hybrid inverters (single- and three-phase) are read locally
 
 When the inverter reports a battery and its grid import counter (currently Deye/Sunsynk), Sunalyzer:
 
-* shows a **Battery** card on the dashboard: state of charge, charging/discharging power, and energy charged and discharged today;
+* shows the battery wherever energy flows are shown:
+  * **Dashboard → Current**: a battery next to the house, filled to the state of charge, with green dots while charging and red while discharging;
+  * **Dashboard → Today / All Time**: battery charged and discharged rows, plus a **Battery** card (state of charge, charging/discharging power, today's totals);
+  * **Last 24 hours** and **Course of the day** charts: battery power (above zero charging, below zero discharging) and state of charge on a second axis;
+  * **History**: a Battery card per day/month/year (charged, discharged, discharged/charged ratio) and a charged/discharged bar chart;
+  * **Statistics**: lifetime charged and discharged, ratio, average and highest daily discharge;
 * uses the **measured grid import** for autarky, history charts and savings, instead of estimating it as consumption − (production − feed-in). The estimate is wrong with a battery, because energy stored in the battery during the day and used at night would look like grid import;
 * keeps the battery and import counters in separate tables, so existing databases keep working unchanged and gain the new values from the first run of this version.
 

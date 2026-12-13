@@ -82,6 +82,7 @@ function updateCurrentStats() {
 
         // Battery card (only when the device reports a battery)
         updateBatteryCard(stats);
+        updateBatteryRows(stats);
 
         // Off-grid systems have no feed-in
         const offGrid = stats["system"] === "off_grid";
@@ -93,7 +94,24 @@ function updateCurrentStats() {
             Math.floor(stats["currently_produced_w"]), 
             Math.floor(stats["currently_consumed_grid_w"]),
             Math.floor(stats["currently_fed_in_w"]));
+        updateInfoGraphicBattery(
+            stats["has_battery"], stats["battery_power_w"], stats["battery_soc_percent"]);
     });
+}
+
+// Shows/hides and fills the battery rows of the Today and All Time cards
+function updateBatteryRows(stats) {
+    const show = !!stats["has_battery"];
+    const rows = [
+        ["today", "charged", 1000.0], ["today", "discharged", 1000.0],
+        ["all_time", "charged", 1.0], ["all_time", "discharged", 1.0]];
+    for (const [scope, kind, factor] of rows) {
+        const value = stats[scope + "_battery_" + kind + "_kwh"];
+        const visible = show && value != null;
+        document.getElementById("dash_row_" + scope + "_batt_" + kind).classList.toggle("d-none", !visible);
+        if (visible)
+            document.getElementById("dash_" + scope + "_batt_" + kind).innerHTML = numFormat(value * factor, 0);
+    }
 }
 
 // Shows or hides the battery card and fills in its values
@@ -217,7 +235,8 @@ function updateHistoryStats() {
 
             document.getElementById("history_stat_produced").innerHTML = numFormat(stats["produced_kwh"], 2);
 
-            document.getElementById("history_stat_self_consumed").innerHTML = numFormat(stats["consumed_from_pv_kwh"], 2);
+            // Produced energy = fed in + used on site (directly or via the battery)
+            document.getElementById("history_stat_self_consumed").innerHTML = numFormat(stats["usage_self_consumed_kwh"], 2);
             document.getElementById("history_stat_fedin").innerHTML = numFormat(stats["usage_fed_in_kwh"], 2);
 
             document.getElementById("history_stat_consumption_grid").innerHTML = numFormat(stats["consumed_from_grid_kwh"], 2);
@@ -229,6 +248,18 @@ function updateHistoryStats() {
             document.getElementById("history_stat_earned_total").innerHTML = numFormat(stats["earned_total"], 2);
 
             document.getElementById("history_stat_autarky").innerHTML = numFormat(stats["autarky"], 0);
+
+            // Battery card (only with battery data for this period)
+            const charged = stats["battery_charged_kwh"];
+            const discharged = stats["battery_discharged_kwh"];
+            const hasBattery = charged != null && discharged != null;
+            setElementVisible("history_card_battery_container", hasBattery);
+            if (hasBattery) {
+                document.getElementById("history_stat_batt_charged").innerHTML = numFormat(charged, 2);
+                document.getElementById("history_stat_batt_discharged").innerHTML = numFormat(discharged, 2);
+                document.getElementById("history_stat_batt_efficiency").innerHTML =
+                    charged > 0 ? numFormat(discharged / charged * 100.0, 0) : "-";
+            }
 
             // Create the consumption doughnut chart
             createConsumptionChart(
@@ -302,6 +333,10 @@ function updateHistoryDetailsGraphs() {
         //console.log(stats);
         createHistoryDetailsChartProduction("chart_history_details_production", stats);
         createHistoryDetailsChartConsumption("chart_history_details_consumption", stats);
+        // Show the battery chart only when there is battery data
+        setElementVisible("history_card_graph_battery", true);
+        const hasBattery = createHistoryDetailsChartBattery("chart_history_details_battery", stats);
+        setElementVisible("history_card_graph_battery", hasBattery);
     });
 }
 
@@ -350,6 +385,20 @@ function updateStatistics() {
 
             document.getElementById("statistics_value_start_date").innerHTML = prettyPrintDateString(stats["start_of_operation"]);
             document.getElementById("statistics_value_runtime").innerHTML = stats["days_of_operation"] + " " + getUnitDays();
+
+            // Battery (only with battery data)
+            const hasBattery = stats["battery_total_charged_kwh"] != null;
+            setElementVisible("stats_col_battery", hasBattery);
+            if (hasBattery) {
+                const dash = (v, digits) => v == null ? "-" : numFormat(v, digits);
+                document.getElementById("statistics_value_batt_charged").innerHTML = dash(stats["battery_total_charged_kwh"], 0);
+                document.getElementById("statistics_value_batt_discharged").innerHTML = dash(stats["battery_total_discharged_kwh"], 0);
+                document.getElementById("statistics_value_batt_ratio").innerHTML = dash(stats["battery_discharge_ratio_percent"], 0);
+                document.getElementById("statistics_value_batt_avg_daily").innerHTML = dash(stats["battery_avg_daily_discharged_kwh"], 2);
+                document.getElementById("statistics_value_batt_best_day").innerHTML =
+                    dash(stats["battery_best_day_discharged_kwh"], 2) +
+                    (stats["battery_best_day_date"] ? " (" + prettyPrintDateString(stats["battery_best_day_date"]) + ")" : "");
+            }
         }
     });
 }
