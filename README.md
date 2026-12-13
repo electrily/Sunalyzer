@@ -240,6 +240,7 @@ Sunalyzer reads each inverter's own fault, warning and status words on every rea
 * `data/db.sqlite` keeps the latest value of every word (`fault_words_current`) and a log of every change (`fault_word_changes`, last 10,000 changes). Changes are also written to `data/grabber.log`.
 * `query?type=faults&limit=100` returns the words (decimal and hex), the most recent changes and the number of non-zero fault and warning words; `query?type=current` includes those two counts.
 * `backend/tools/probe_device.py` prints the raw words and the registers behind them, for checking against the inverter display.
+* The dashboard shows the inverter's health next to its title: **Inverter OK** (green outline), **Inverter warning** (amber) when a warning word is non-zero, or **Inverter fault** (red) when a fault word is, with the time it changed. The inverter in the power-flow diagram gets a pulsing alert and outline, and the browser tab title starts with ⚠. Clicking the badge opens a panel listing the active words (hex and decimal) and when each changed. Nothing is shown for inverters that report no fault data.
 
 #### Modbus TCP settings (Huawei, Sungrow, gateways)
 

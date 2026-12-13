@@ -167,6 +167,26 @@ def count_active_words(words):
             for kind in ("fault", "warning")}
 
 
+def get_fault_status(db, words):
+    '''Overall inverter health from the raw words: "fault" if any fault
+    word is non-zero, else "warning" if any warning word is, else "ok";
+    None when the device reports no fault data. Also returns the time of
+    the latest fault/warning word change (when the status last moved).'''
+    if not words:
+        return None, None
+    active = count_active_words(words)
+    status = ("fault" if active["fault"] else
+              "warning" if active["warning"] else "ok")
+    since = None
+    if table_exists(db, "fault_word_changes"):
+        rows = db.execute("SELECT time FROM fault_word_changes "
+                          "WHERE kind IN ('fault', 'warning') "
+                          "AND old_value IS NOT NULL "
+                          "ORDER BY ID DESC LIMIT 1")
+        since = rows[0][0] if rows else None
+    return status, since
+
+
 def get_json_data_faults(limit):
     '''Raw fault data: current words and the most recent changes.'''
     db = Database("data/db.sqlite")
@@ -181,9 +201,12 @@ def get_json_data_faults(limit):
                     "old_hex": None if r[3] is None else hex_word(r[3]),
                     "new_hex": hex_word(r[4])} for r in rows]
     active = count_active_words(words)
+    status, since = get_fault_status(db, words)
     return json.dumps({
         "state": "ok",
         "supported": len(words) > 0,
+        "status": status,
+        "status_since": since,
         "active_fault_words": active["fault"],
         "active_warning_words": active["warning"],
         "words": words,
@@ -288,7 +311,9 @@ def get_json_data_current():
     earned_today, saved_today = compute_earnings(self_today, fed_in_today, system)
 
     battery = get_battery_current(db)
-    active_words = count_active_words(get_fault_words(db))
+    fault_words = get_fault_words(db)
+    active_words = count_active_words(fault_words)
+    fault_status, fault_status_since = get_fault_status(db, fault_words)
 
     # Build response data
     data = {
@@ -300,6 +325,8 @@ def get_json_data_current():
         "generator_power_w": get_generator_power_w(db),
         "active_fault_words": active_words["fault"],
         "active_warning_words": active_words["warning"],
+        "fault_status": fault_status,
+        "fault_status_since": fault_status_since,
         "currently_produced_w": rows_cur[0][1] * 1000.0,  # kW -> W
         "currently_consumed_grid_w": 0.0 if off_grid else rows_cur[0][2] * 1000.0,
         "currently_consumed_pv_w": rows_cur[0][3] * 1000.0,  # kW -> W

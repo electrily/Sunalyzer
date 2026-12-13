@@ -91,6 +91,94 @@ function updateCurrentStats() {
 
         // Info graphic (power flows through the inverter)
         updateInfoGraphic(stats);
+
+        // Inverter health: badge, diagram alert, details, tab title
+        updateFaultIndicator(stats);
+    });
+}
+
+// --- Inverter health indicator ---------------------------------------------
+
+const FAULT_BADGE = {
+    ok:      { css: "btn-outline-success", icon: "fa-circle-check",       text: "fault_status_ok" },
+    warning: { css: "btn-warning",         icon: "fa-triangle-exclamation", text: "fault_status_warning" },
+    fault:   { css: "btn-danger",          icon: "fa-circle-exclamation",  text: "fault_status_fault" },
+};
+let gFaultStatus = null;
+let gFaultDetailsOpen = false;
+const FAULT_TITLE_PREFIX = "\u26A0 ";
+
+// Adds or removes the warning sign in front of the tab title (the title
+// itself is set elsewhere from the site name).
+function setTitleAlert(on) {
+    const base = document.title.startsWith(FAULT_TITLE_PREFIX)
+        ? document.title.slice(FAULT_TITLE_PREFIX.length) : document.title;
+    document.title = (on ? FAULT_TITLE_PREFIX : "") + base;
+}
+
+// Updates the badge, the diagram alert, the tab title and (when open) the
+// details from the 'current' query result. Hidden without fault data.
+function updateFaultIndicator(stats) {
+    const status = stats["fault_status"] || null;   // ok | warning | fault | null
+    gFaultStatus = status;
+    const badge = document.getElementById("dash_fault_badge");
+    badge.classList.toggle("d-none", status === null);
+    if (status === null) {
+        document.getElementById("dash_fault_details").classList.add("d-none");
+        setInverterAlert(null);
+        setTitleAlert(false);
+        return;
+    }
+    const look = FAULT_BADGE[status];
+    for (const kind of Object.values(FAULT_BADGE)) badge.classList.remove(kind.css);
+    badge.classList.add(look.css);
+    const icon = document.getElementById("dash_fault_icon");
+    icon.className = "fas " + look.icon + " me-1";
+    document.getElementById("dash_fault_text").innerHTML = getChartString(look.text);
+    const since = stats["fault_status_since"];
+    document.getElementById("dash_fault_since").innerHTML =
+        (status !== "ok" && since) ? getChartString("fault_since") + " " + since.slice(11, 16) : "";
+
+    setInverterAlert(status === "ok" ? null : status);
+    setTitleAlert(status !== "ok");
+    if (gFaultDetailsOpen) updateFaultDetails();
+}
+
+function toggleFaultDetails() {
+    gFaultDetailsOpen = !gFaultDetailsOpen;
+    document.getElementById("dash_fault_badge").setAttribute("aria-expanded", gFaultDetailsOpen);
+    document.getElementById("dash_fault_details").classList.toggle("d-none", !gFaultDetailsOpen);
+    if (gFaultDetailsOpen) updateFaultDetails();
+}
+
+async function fetchFaultsJSON() {
+    const response = await fetch(gBaseUrl + 'query?type=faults&limit=200');
+    return await response.json();
+}
+
+// Fills the details panel: every non-zero fault/warning word with the time
+// it last changed (or, when all is well, a single "no active" line).
+function updateFaultDetails() {
+    fetchFaultsJSON().then(data => {
+        const panel = document.getElementById("dash_fault_details");
+        const status = data["status"] || "ok";
+        panel.classList.remove("alert-success", "alert-warning", "alert-danger");
+        panel.classList.add(status === "fault" ? "alert-danger" : status === "warning" ? "alert-warning" : "alert-success");
+        document.getElementById("dash_fault_details_title").innerHTML = getChartString("fault_details_" + status);
+
+        const lastChange = {};
+        for (const change of data["changes"] || [])
+            if (!(change["name"] in lastChange)) lastChange[change["name"]] = change["time"];
+
+        const active = (data["words"] || []).filter(w => w["kind"] !== "state" && w["value"]);
+        const states = (data["words"] || []).filter(w => w["kind"] === "state");
+        const rows = active.concat(states).map(w =>
+            "<tr><td><code>" + w["name"] + "</code></td><td>" + getChartString("fault_kind_" + w["kind"]) +
+            "</td><td><code>" + w["hex"] + "</code> (" + w["value"] + ")</td><td>" +
+            (lastChange[w["name"]] || "-") + "</td></tr>");
+        if (active.length === 0)
+            rows.unshift("<tr><td colspan='4'>" + getChartString("fault_none_active") + "</td></tr>");
+        document.getElementById("dash_fault_words").innerHTML = rows.join("");
     });
 }
 

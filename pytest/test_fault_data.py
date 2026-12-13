@@ -156,5 +156,26 @@ def test_faults_endpoint_without_fault_data(tmp_path, monkeypatch):
     (tmp_path / 'data').mkdir()
     grabber.create_new_db()                               # old-style database
     data = json.loads(server.get_json_data_faults(100))
-    assert data == {"state": "ok", "supported": False, "active_fault_words": 0,
+    assert data == {"state": "ok", "supported": False, "status": None,
+                    "status_since": None, "active_fault_words": 0,
                     "active_warning_words": 0, "words": [], "changes": []}
+
+
+@pytest.mark.parametrize('fault,warning,expected', [
+    (0, 0, 'ok'), (0, 4, 'warning'), (0x40, 4, 'fault')])
+def test_fault_status(db, fault, warning, expected):
+    words = {'run_state': {'kind': 'state', 'value': 2},
+             'fault_1': {'kind': 'fault', 'value': 0},
+             'warning_1': {'kind': 'warning', 'value': 0}}
+    grabber.insert_fault_words(db, words, "2026-12-13 10:00:00")
+    words['fault_1']['value'], words['warning_1']['value'] = fault, warning
+    words['run_state']['value'] = 4                       # state not counted
+    grabber.insert_fault_words(db, words, "2026-12-13 10:05:00")
+    status, since = server.get_fault_status(db, server.get_fault_words(db))
+    assert status == expected
+    # since = last fault/warning change; the first sighting does not count
+    assert since == (None if expected == 'ok' else "2026-12-13 10:05:00")
+
+
+def test_fault_status_none_without_fault_data(db):
+    assert server.get_fault_status(db, []) == (None, None)
