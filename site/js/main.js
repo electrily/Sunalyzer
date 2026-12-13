@@ -89,13 +89,8 @@ function updateCurrentStats() {
         for (const id of ["dash_row_today_fed_in", "dash_row_all_time_fed_in"])
             document.getElementById(id).classList.toggle("d-none", offGrid);
 
-        // Info graphic
-        updateInfoGraphic(
-            Math.floor(stats["currently_produced_w"]), 
-            Math.floor(stats["currently_consumed_grid_w"]),
-            Math.floor(stats["currently_fed_in_w"]));
-        updateInfoGraphicBattery(
-            stats["has_battery"], stats["battery_power_w"], stats["battery_soc_percent"]);
+        // Info graphic (power flows through the inverter)
+        updateInfoGraphic(stats);
     });
 }
 
