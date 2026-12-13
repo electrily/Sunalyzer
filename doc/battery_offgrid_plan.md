@@ -67,3 +67,18 @@ battery (SoC, charge/discharge) is stored or shown.
 - Verify register maps on real hardware before merging (see README).
 - Large change to Sunalyzer's core: consider discussing with the upstream
   maintainer before opening a PR to BorisBrock/Sunalyzer.
+
+## Follow-up: custom currency
+
+Prices in `config.yml` are plain numbers, but the UI shows a hard-coded `€`
+(`site/index.html`: dashboard Today and All Time earnings, history
+earnings - 5 places) and the template comments say "Euro". Plan: add
+`prices:currency` (symbol or ISO code, default `€`), return it from the API
+(e.g. in `query?type=current`), set the unit cells from JS, and format
+amounts with `Intl.NumberFormat` for the chosen currency. Existing configs
+without the setting keep showing `€`.
+
+Note: savings value each self-supplied kWh at (price - revenue), the
+opportunity cost of not exporting it. Systems that are not paid for export
+should set `revenue_per_fed_in_kwh: 0`; the setup wizard asks for it.
+

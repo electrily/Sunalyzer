@@ -202,6 +202,13 @@ def _date(value):
     return value
 
 
+def _system(value):
+    value = value.lower().replace('-', '_')
+    if value not in ('on_grid', 'hybrid', 'off_grid'):
+        raise ValueError("enter on_grid, hybrid or off_grid")
+    return value
+
+
 def _float(value):
     return float(value)
 
@@ -251,6 +258,12 @@ def wizard(discovery=True):
         print(f"\n  Note: fill in the '{section}:' settings for your connection "
               f"(see the commented example in data/config.yml and README.md).")
 
+    # Deye/Sunsynk models supported here are all battery hybrids.
+    default_system = 'hybrid' if device in ('Deye', 'Sunsynk') else 'on_grid'
+    text = set_in_block(text, 'device', 'system', ask(
+        "System type (on_grid, hybrid = with battery, off_grid)",
+        default_system, _system))
+
     today = datetime.date.today().isoformat()
     text = set_in_block(text, 'device', 'start_date',
                         ask("Date the system started producing (YYYY-MM-DD)",
@@ -258,7 +271,8 @@ def wizard(discovery=True):
     text = set_in_block(text, 'prices', 'price_per_grid_kwh',
                         ask("Price you pay per kWh from the grid", 0.0, _float))
     text = set_in_block(text, 'prices', 'revenue_per_fed_in_kwh',
-                        ask("Revenue per kWh fed into the grid", 0.0, _float))
+                        ask("Revenue per kWh fed into the grid (0 if you are "
+                            "not paid for export)", 0.0, _float))
     text = set_top(text, 'time_zone', ask("Time zone", system_time_zone()))
     text = set_top(text, 'logging', 'normal')
     text = set_in_block(text, 'server', 'port', LOCAL_PORT)
