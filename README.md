@@ -269,8 +269,11 @@ RS485 (`modbus_rtu`) uses the same `serial_port`, `baudrate`, `parity`, `stopbit
 | ----------------------- | ------------------------------------------------------------------------------- |
 | huawei::connection      | "modbus_tcp" (default) or "modbus_rtu".                                         |
 | huawei::phases          | "auto" (default, reads the meter type), 1 or 3.                                 |
+| huawei::has_battery     | "auto" (default: detected from the LUNA2000's rated capacity), true or false.   |
 
-A Huawei power meter (DTSU666-H or DDSU666-H) is required for grid import/export values.
+A Huawei power meter (DTSU666-H or DDSU666-H) provides the grid import/export values. Off-grid systems (`device:system: off_grid`) and setups without a meter (`device:grid_meter: false`) don't read the meter: grid import and export are zero and the house load is the inverter's AC output.
+
+With a LUNA2000 battery, Sunalyzer reads its state of charge (37760), charge/discharge power (37765), lifetime charged and discharged energy (37780, 37782) and running status (37762, as raw fault data). So an off-grid Huawei with a battery shows PV, battery and house in the power-flow diagram, and its daily consumption follows the energy balance: produced − charged + discharged.
 
 #### Sungrow
 

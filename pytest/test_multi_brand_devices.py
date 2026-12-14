@@ -70,6 +70,16 @@ def test_reg_decoding():
     assert Reg(0, 'u32', 0.1).decode([0, 15]) == pytest.approx(1.5)
 
 
+def test_apply_readings_consumption_accounts_for_battery():
+    class D:
+        pass
+    d = D()
+    apply_readings(d, 'Test', total_produced_kwh=100, total_fed_in_kwh=0,
+                   total_imported_kwh=0, pv_power_w=0, grid_power_w=0,
+                   total_battery_charged_kwh=30, total_battery_discharged_kwh=25)
+    assert d.total_energy_consumed_kwh == pytest.approx(95)   # 5 kWh still stored
+
+
 def test_apply_readings_derives_consumption():
     class D:
         pass

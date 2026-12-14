@@ -66,6 +66,7 @@ device:
 #  host_name:    192.168.178.202   # SDongle IP (or 192.168.200.1 on the inverter WLAN)
 #  port:         502               # 502 for SDongle, 6607 for inverter WLAN
 #  mb_slave_id:  1                 # 1 for SDongle, 0 for inverter WLAN
+#  has_battery:  auto              # auto | true | false (LUNA2000 battery)
 
 # Sungrow SH hybrids via WiNet-S dongle or LAN port.
 #sungrow:

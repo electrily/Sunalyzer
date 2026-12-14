@@ -351,7 +351,8 @@ def apply_readings(device, name, *,
     negative = feeding into the grid. If the inverter reports house load
     directly (hybrids with a battery), pass load_power_w; otherwise it is
     derived from PV and grid power. Likewise total_consumed_kwh is derived
-    from imported + produced - fed in when not reported directly.
+    from imported + produced - fed in (- battery charged + discharged, when
+    the battery counters are given) when not reported directly.
 
     Battery values are optional. battery_power_w is signed:
     positive = charging, negative = discharging.
@@ -368,8 +369,15 @@ def apply_readings(device, name, *,
     if total_consumed_kwh is None:
         if total_imported_kwh is None:
             raise ValueError("need total_consumed_kwh or total_imported_kwh")
+        # Energy balance: what the house used = produced + bought - sold,
+        # minus what went into the battery and plus what came back out.
+        battery_net_kwh = 0.0
+        if (total_battery_charged_kwh is not None
+                and total_battery_discharged_kwh is not None):
+            battery_net_kwh = total_battery_charged_kwh - total_battery_discharged_kwh
         total_consumed_kwh = max(
-            total_imported_kwh + total_produced_kwh - total_fed_in_kwh, 0.0)
+            total_imported_kwh + total_produced_kwh - total_fed_in_kwh
+            - battery_net_kwh, 0.0)
 
     production_kw = max(pv_power_w * 0.001, 0.0)
     grid_kw = grid_power_w * 0.001

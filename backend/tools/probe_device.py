@@ -40,6 +40,9 @@ def dump_registers(device):
     transport.open()
     try:
         for name, reg in _iter_regs(reg_map):
+            # Meter registers the driver does not use (off-grid / no meter)
+            if name.startswith('meter_') and getattr(device, 'has_meter', True) is False:
+                continue
             read = (transport.read_input_registers if reg.table == 'input'
                     else transport.read_holding_registers)
             try:
@@ -50,6 +53,14 @@ def dump_registers(device):
                 print(f"  {name:<14} {reg.table:<7} {reg.address:>6} ERROR {e}")
     finally:
         transport.close()
+
+
+def dump_battery_registers(device):
+    '''Prints battery registers kept outside the main map (e.g. Huawei).'''
+    module = sys.modules[type(device).__module__]
+    registers = getattr(module, 'BATTERY_REGISTERS', None)
+    if registers and getattr(device, 'has_battery', False):
+        dump_registers_map(device, registers, "Battery registers:")
 
 
 def dump_fault_registers(device):
@@ -105,6 +116,7 @@ def main():
     elif hasattr(device, 'fault_words'):
         print("\nFault words: not reported by this device")
     dump_registers(device)
+    dump_battery_registers(device)
     dump_fault_registers(device)
 
 
