@@ -39,6 +39,16 @@ REGISTERS = {
     'total_export': _u32(1050),      # Etogrid_total, kWh
 }
 
+# Battery data as the inverter reports it (storage section 1000-1124,
+# 0.1 W / 0.1 kWh, unverified per model).
+BATTERY_REGISTERS = {
+    'discharge_power': _u32(1009),   # Pdischarge, W
+    'charge_power': _u32(1011),      # Pcharge, W
+    'soc': Reg(1014, 'u16', 1.0, INPUT),  # %
+    'total_discharge': _u32(1054),   # Edischarge_total, kWh
+    'total_charge': _u32(1058),      # Echarge_total, kWh
+}
+
 # Raw fault data: inverter status (input 0) and fault code (input 105).
 # Some models (e.g. SPH-TL3) report faults in input 1001-1008 instead, so
 # these are to be confirmed per model.
@@ -59,19 +69,30 @@ class Growatt(ModbusInverter):
     TRANSPORTS = _TRANSPORTS
     DEFAULT_CONNECTION = 'modbus_rtu'
     FAULT_REGISTERS = FAULT_REGISTERS
+    BATTERY_REGISTERS = BATTERY_REGISTERS
 
     def configure(self, cfg):
         self.phases = parse_phases(cfg, self.NAME)
 
+    def battery_power_w(self, transport):
+        return (BATTERY_REGISTERS['charge_power'].read(transport)
+                - BATTERY_REGISTERS['discharge_power'].read(transport))
+
     def read_values(self, transport):
         r = REGISTERS
-        grid_w = (r['import_power'].read(transport)
-                  - r['export_power'].read(transport))
-        return dict(
+        values = dict(
             total_produced_kwh=r['total_pv'].read(transport),
+            pv_power_w=r['pv_power'].read(transport),
+        )
+        load_w = r['load_power'].read(transport)
+        if not self.has_meter:
+            values.update(self.no_grid_values(load_w))
+            return values
+        values.update(
             total_fed_in_kwh=r['total_export'].read(transport),
             total_imported_kwh=r['total_import'].read(transport),
-            pv_power_w=r['pv_power'].read(transport),
-            grid_power_w=grid_w,
-            load_power_w=r['load_power'].read(transport),
+            grid_power_w=(r['import_power'].read(transport)
+                          - r['export_power'].read(transport)),
+            load_power_w=load_w,
         )
+        return values

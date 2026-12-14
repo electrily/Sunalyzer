@@ -1,6 +1,26 @@
 import requests
 import logging
 
+from .modbus_common import parse_has_battery
+
+
+def map_battery_flow(flow_json):
+    '''Battery values from a GetPowerFlowRealtimeData response, or None when
+    no battery is reported: {'soc' %, 'power_w' + charging, 'load_w'}.
+    Fronius reports P_Akku + discharging and P_Load negative for use.'''
+    data = ((flow_json or {}).get("Body") or {}).get("Data") or {}
+    site = data.get("Site") or {}
+    if site.get("P_Akku") is None:
+        return None
+    soc = None
+    for inverter in (data.get("Inverters") or {}).values():
+        if inverter.get("SOC") is not None:
+            soc = float(inverter["SOC"])
+            break
+    load = site.get("P_Load")
+    return {'soc': soc, 'power_w': -float(site["P_Akku"]),
+            'load_w': None if load is None else -float(load)}
+
 
 def map_device_status(status_json):
     '''StatusCode (state) and ErrorCode (fault) from a CommonInverterData
@@ -35,6 +55,14 @@ class Fronius:
             f"http://{self.host_name}/solar_api/v1/GetMeterRealtimeData.cgi?Scope=System")
 
         self.has_meter = config.config_data['fronius']['has_meter'] # True / False - Smart Meter active?
+        # Battery on a Gen24 hybrid: reported in the power flow data (P_Akku,
+        # SOC). "has_battery": auto (default) | true | false.
+        self.has_battery = parse_has_battery(config.config_data['fronius'], 'Fronius')
+        self.battery_soc_percent = None
+        self.current_power_battery_kw = None
+        self.total_energy_battery_charged_kwh = None
+        self.total_energy_battery_discharged_kwh = None
+        self.total_energy_imported_kwh = None
 
         # Initialize with default values
         self.total_energy_produced_kwh = 0.0
@@ -109,6 +137,21 @@ class Fronius:
                           f" - Current consumption from grid: {str(cur_consumption_from_grid)}\n"
                           f" - Current consumption from PV: {str(cur_consumption_from_pv)}\n"
                           f" - Current total consumption: {str(cur_consumption_total)}")
+
+        # Battery (Gen24 hybrid): with a battery the house load must come
+        # from P_Load, as production - feed-in would count charging as use.
+        battery = map_battery_flow(inverter_data)
+        if self.has_battery is None:
+            self.has_battery = battery is not None
+            logging.info("Fronius device: " + (
+                "battery detected" if self.has_battery else "no battery detected"))
+        if self.has_battery and battery is not None:
+            self.battery_soc_percent = battery['soc']
+            self.current_power_battery_kw = battery['power_w'] * 0.001
+            if battery['load_w'] is not None:
+                cur_consumption_total = max(battery['load_w'] * 0.001, 0.0)
+                cur_consumption_from_pv = max(
+                    cur_consumption_total - cur_consumption_from_grid, 0.0)
 
         # Store results
         self.current_power_produced_kw = cur_production_kw

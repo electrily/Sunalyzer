@@ -242,6 +242,27 @@ Sunalyzer reads each inverter's own fault, warning and status words on every rea
 * `backend/tools/probe_device.py` prints the raw words and the registers behind them, for checking against the inverter display.
 * The dashboard shows the inverter's health next to its title: **Inverter OK** (green outline), **Inverter warning** (amber) when a warning word is non-zero, or **Inverter fault** (red) when a fault word is, with the time it changed. The inverter in the power-flow diagram gets a pulsing alert and outline, and the browser tab title starts with ⚠. Clicking the badge opens a panel listing the active words (hex and decimal) and when each changed. Nothing is shown for inverters that report no fault data.
 
+#### Battery data from the inverter
+
+Every supported inverter brand can report its battery: Sunalyzer reads what the **inverter** reports about the connected battery, whatever battery it is, so it works the same for hybrid and off-grid systems.
+
+| Brand | State of charge | Battery power | Lifetime charged / discharged | Battery error data |
+| ----- | --------------- | ------------- | ----------------------------- | ------------------ |
+| Deye / Sunsynk | 184 (1-ph), 588 (3-ph) | 190 / 590 | 72-75 / 516-519 | fault and warning words |
+| Huawei | 37760 | 37765 | 37780 / 37782 | battery status 37762 |
+| Solis | 33139 | 33149, direction 33135 | 33161 / 33165 | fault word 03 (battery) |
+| Sungrow SH | 13023 | 13022, direction from running state 13001 | 13041 / 13027 | running state 13001 |
+| Growatt SPH | 1014 | charge 1011 - discharge 1009 | 1058 / 1054 | fault code |
+| GoodWe | `battery_soc` | `pbattery1` | `e_bat_charge_total` / `e_bat_discharge_total` (ET) | `battery_status` |
+| Fronius Gen24 | `SOC` | `P_Akku` | not reported (live values only) | `ErrorCode` |
+
+Register numbers are the documented addresses; Solis, Sungrow and Growatt battery registers are unverified on hardware.
+
+* `<brand>:has_battery`: `auto` (default), `true` or `false`. Auto checks on the first reading whether the inverter reports battery data (state of charge above 0, or energy charged or discharged); set `true` for a brand-new battery that has never been used. Deye/Sunsynk default to `true`.
+* A battery value that cannot be read is skipped and logged; PV and grid data keep coming.
+* Off-grid (`device:system: off_grid`) or without a grid meter (`device:grid_meter: false`), no grid registers are read: grid import and export are zero, and the house load comes from the inverter's load value.
+* Where the inverter reports no consumption counter, consumption follows the energy balance: produced + imported − exported − charged + discharged.
+
 #### Modbus TCP settings (Huawei, Sungrow, gateways)
 
 When `connection` is `modbus_tcp`, these settings apply to any Modbus device block:
@@ -269,8 +290,11 @@ RS485 (`modbus_rtu`) uses the same `serial_port`, `baudrate`, `parity`, `stopbit
 | ----------------------- | ------------------------------------------------------------------------------- |
 | huawei::connection      | "modbus_tcp" (default) or "modbus_rtu".                                         |
 | huawei::phases          | "auto" (default, reads the meter type), 1 or 3.                                 |
+| huawei::has_battery     | "auto" (default: detected from the LUNA2000's rated capacity), true or false.   |
 
-A Huawei power meter (DTSU666-H or DDSU666-H) is required for grid import/export values.
+A Huawei power meter (DTSU666-H or DDSU666-H) provides the grid import/export values. Off-grid systems (`device:system: off_grid`) and setups without a meter (`device:grid_meter: false`) don't read the meter: grid import and export are zero and the house load is the inverter's AC output.
+
+The battery values come from the inverter's own energy-storage registers (see "Battery data from the inverter" below).
 
 #### Sungrow
 

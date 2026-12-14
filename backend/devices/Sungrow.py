@@ -39,6 +39,25 @@ REGISTERS = {
     'total_export': _u32(13046, 0.1),     # Total export energy, kWh
 }
 
+
+def _u16(doc_address, scale=1.0):
+    return Reg(doc_address - 1, 'u16', scale, INPUT)
+
+
+# Battery data as the SH inverter reports it (doc addresses, unverified).
+# Power is a magnitude; the running state bits give the direction
+# (bit 1 = charging, bit 2 = discharging).
+BATTERY_REGISTERS = {
+    'running_state': _u16(13001),
+    'power': _u16(13022),                 # W, magnitude
+    'soc': _u16(13023, 0.1),              # %
+    'total_discharge': _u32(13027, 0.1),  # kWh
+    'total_charge': _u32(13041, 0.1),     # kWh
+}
+BATTERY_FAULT_REGISTERS = {
+    'running_state': FaultReg('state', 13001 - 1, table=INPUT),
+}
+
 # Raw fault data (doc addresses 5038 work state, 5045 fault/alarm code; the
 # fault code is only meaningful in fault or alarm state). Documented for SG
 # string inverters; to be confirmed on SH hybrids.
@@ -53,17 +72,35 @@ class Sungrow(ModbusInverter):
     CONFIG_KEY = 'sungrow'
     DEFAULT_CONNECTION = 'modbus_tcp'
     FAULT_REGISTERS = FAULT_REGISTERS
+    BATTERY_REGISTERS = BATTERY_REGISTERS
+    BATTERY_FAULT_REGISTERS = BATTERY_FAULT_REGISTERS
 
     def configure(self, cfg):
         self.phases = parse_phases(cfg, self.NAME)
 
+    def battery_power_w(self, transport):
+        magnitude = abs(BATTERY_REGISTERS['power'].read(transport))
+        state = int(BATTERY_REGISTERS['running_state'].read(transport))
+        if state & 0x04:          # discharging
+            return -magnitude
+        if state & 0x02:          # charging
+            return magnitude
+        return 0.0
+
     def read_values(self, transport):
         r = REGISTERS
-        return dict(
+        values = dict(
             total_produced_kwh=r['total_pv'].read(transport),
+            pv_power_w=r['pv_power'].read(transport),
+        )
+        load_w = r['load_power'].read(transport)
+        if not self.has_meter:
+            values.update(self.no_grid_values(load_w))
+            return values
+        values.update(
             total_fed_in_kwh=r['total_export'].read(transport),
             total_imported_kwh=r['total_import'].read(transport),
-            pv_power_w=r['pv_power'].read(transport),
             grid_power_w=-r['export_power'].read(transport),
-            load_power_w=r['load_power'].read(transport),
+            load_power_w=load_w,
         )
+        return values

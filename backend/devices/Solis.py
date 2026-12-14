@@ -2,7 +2,8 @@ from .modbus_common import INPUT, FaultReg, ModbusInverter, Reg, parse_phases
 
 
 # =============================================================================
-# Solis (Ginlong) hybrid inverters, single-phase and three-phase.
+# Solis (Ginlong) hybrid inverters, single-phase and three-phase, on-grid,
+# hybrid or off-grid (see ModbusInverter for has_battery and the grid).
 #   e.g. RHI-(3-6)K-48ES-5G, S6-EH1P (single-phase),
 #        RHI-3P(5-10)K-HVES-5G, S6-EH3P (three-phase)
 #
@@ -31,6 +32,17 @@ REGISTERS = {
     'total_load': Reg(33177, 'u32', 1.0, INPUT),      # Total load energy, kWh
 }
 
+# Battery data as the inverter reports it (Solis hybrid RS485 protocol,
+# unverified). Power is a magnitude; 33135 gives the direction
+# (0 = charging, 1 = discharging).
+BATTERY_REGISTERS = {
+    'direction': Reg(33135, 'u16', 1.0, INPUT),
+    'soc': Reg(33139, 'u16', 1.0, INPUT),             # %
+    'power': Reg(33149, 's32', 1.0, INPUT),           # W, magnitude
+    'total_charge': Reg(33161, 'u32', 1.0, INPUT),    # kWh
+    'total_discharge': Reg(33165, 'u32', 1.0, INPUT),  # kWh
+}
+
 # Raw fault data (Solis hybrid RS485 protocol, unverified): inverter status
 # 33095, fault status words 01-05 at 33116-33120, working status 33121.
 FAULT_REGISTERS = {
@@ -49,6 +61,7 @@ class Solis(ModbusInverter):
     CONFIG_KEY = 'solis'
     DEFAULT_CONNECTION = 'modbus_rtu'
     FAULT_REGISTERS = FAULT_REGISTERS
+    BATTERY_REGISTERS = BATTERY_REGISTERS
 
     def configure(self, cfg):
         self.phases = parse_phases(cfg, self.NAME)
@@ -56,15 +69,26 @@ class Solis(ModbusInverter):
         # installation reports the opposite sign.
         self.invert_grid_power = bool(cfg.get('invert_grid_power', False))
 
+    def battery_power_w(self, transport):
+        magnitude = abs(BATTERY_REGISTERS['power'].read(transport))
+        discharging = BATTERY_REGISTERS['direction'].read(transport) == 1
+        return -magnitude if discharging else magnitude
+
     def read_values(self, transport):
         r = REGISTERS
-        meter_w = r['meter_power'].read(transport)
-        grid_w = meter_w if self.invert_grid_power else -meter_w
-        return dict(
+        values = dict(
             total_produced_kwh=r['total_pv'].read(transport),
-            total_fed_in_kwh=r['total_export'].read(transport),
             total_consumed_kwh=r['total_load'].read(transport),
             pv_power_w=r['pv_power'].read(transport),
-            grid_power_w=grid_w,
-            load_power_w=r['load_power'].read(transport),
         )
+        load_w = r['load_power'].read(transport)
+        if not self.has_meter:
+            values.update(self.no_grid_values(load_w))
+            return values
+        meter_w = r['meter_power'].read(transport)
+        values.update(
+            total_fed_in_kwh=r['total_export'].read(transport),
+            grid_power_w=meter_w if self.invert_grid_power else -meter_w,
+            load_power_w=load_w,
+        )
+        return values

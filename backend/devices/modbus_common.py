@@ -351,7 +351,8 @@ def apply_readings(device, name, *,
     negative = feeding into the grid. If the inverter reports house load
     directly (hybrids with a battery), pass load_power_w; otherwise it is
     derived from PV and grid power. Likewise total_consumed_kwh is derived
-    from imported + produced - fed in when not reported directly.
+    from imported + produced - fed in (- battery charged + discharged, when
+    the battery counters are given) when not reported directly.
 
     Battery values are optional. battery_power_w is signed:
     positive = charging, negative = discharging.
@@ -368,8 +369,15 @@ def apply_readings(device, name, *,
     if total_consumed_kwh is None:
         if total_imported_kwh is None:
             raise ValueError("need total_consumed_kwh or total_imported_kwh")
+        # Energy balance: what the house used = produced + bought - sold,
+        # minus what went into the battery and plus what came back out.
+        battery_net_kwh = 0.0
+        if (total_battery_charged_kwh is not None
+                and total_battery_discharged_kwh is not None):
+            battery_net_kwh = total_battery_charged_kwh - total_battery_discharged_kwh
         total_consumed_kwh = max(
-            total_imported_kwh + total_produced_kwh - total_fed_in_kwh, 0.0)
+            total_imported_kwh + total_produced_kwh - total_fed_in_kwh
+            - battery_net_kwh, 0.0)
 
     production_kw = max(pv_power_w * 0.001, 0.0)
     grid_kw = grid_power_w * 0.001
@@ -407,22 +415,58 @@ def apply_readings(device, name, *,
     device.current_power_consumed_total_kw = total_kw
 
 
+def parse_has_battery(cfg, device_name):
+    '''The "has_battery" setting: True, False or None (= "auto", detect).'''
+    value = cfg.get('has_battery', 'auto')
+    if isinstance(value, bool):
+        return value
+    value = str(value).lower()
+    if value not in ('auto', 'true', 'false'):
+        raise ValueError(f"{device_name} device: invalid has_battery '{value}', "
+                         f"expected auto, true or false")
+    return None if value == 'auto' else value == 'true'
+
+
 class ModbusInverter:
     '''Base class: open transport, read the map, apply readings, close.
 
     Subclasses set NAME, TRANSPORTS, DEFAULT_CONNECTION, and implement
     read_values(transport) returning the kwargs for apply_readings().
+
+    Generic grid and battery handling, for every inverter brand:
+
+    * Grid: self.has_meter is False off-grid (device:system off_grid) or
+      without a grid meter (device:grid_meter false). read_values() then
+      skips the grid registers and returns no_grid_values().
+    * Battery: subclasses describe the battery data their inverter reports
+      in BATTERY_REGISTERS ('soc' %, 'power' W with + = charging,
+      'total_charge' / 'total_discharge' kWh); battery_power_w() can be
+      overridden where the inverter reports a magnitude plus a direction.
+      "has_battery" (auto | true | false) per device; auto checks on the
+      first reading whether the inverter reports battery data (non-zero
+      state of charge or lifetime charge/discharge).
+      BATTERY_FAULT_REGISTERS are added to the raw fault data when a
+      battery is present. A failing battery read is logged and skipped;
+      it never stops the PV and grid data.
     '''
 
     NAME = 'Modbus'
     CONFIG_KEY = None
     TRANSPORTS = TRANSPORTS
     DEFAULT_CONNECTION = 'modbus_tcp'
+    BATTERY_REGISTERS = None
+    BATTERY_FAULT_REGISTERS = None
 
     def __init__(self, config):
         self.cfg = config.config_data[self.CONFIG_KEY]
         # General settings (device:system, device:generator, ...)
         self.device_cfg = config.config_data.get('device') or {}
+        self.system = str(self.device_cfg.get('system', 'auto')).lower()
+        self.grid_connected = self.system != 'off_grid'
+        self.has_meter = (self.grid_connected
+                          and self.device_cfg.get('grid_meter', True) is not False)
+        self.has_battery = (parse_has_battery(self.cfg, self.NAME)
+                            if self.BATTERY_REGISTERS else False)
         self.configure(self.cfg)
         self.transport = make_transport(
             self.cfg, self.TRANSPORTS, self.DEFAULT_CONNECTION, self.NAME)
@@ -443,15 +487,66 @@ class ModbusInverter:
     def read_values(self, transport):
         raise NotImplementedError
 
+    @staticmethod
+    def no_grid_values(load_power_w):
+        '''apply_readings() grid values when there is no grid or no meter:
+        nothing bought or sold.'''
+        return dict(total_fed_in_kwh=0.0, total_imported_kwh=0.0,
+                    grid_power_w=0.0, load_power_w=load_power_w)
+
+    # --- Battery ------------------------------------------------------------
+
+    def detect_battery(self, transport):
+        '''True if the inverter reports a battery: its battery registers can
+        be read and show something (a state of charge above 0, or energy
+        charged or discharged). Registers that read 0 mean no battery; a new
+        battery that has never been used can be forced with has_battery: true.'''
+        b = self.BATTERY_REGISTERS
+        try:
+            if b['soc'].read(transport) > 0:
+                return True
+            return (b['total_charge'].read(transport) > 0
+                    or b['total_discharge'].read(transport) > 0)
+        except Exception:
+            return False
+
+    def battery_power_w(self, transport):
+        '''Battery power in W, + charging / - discharging.'''
+        return self.BATTERY_REGISTERS['power'].read(transport)
+
+    def read_battery(self, transport):
+        '''apply_readings() battery values; {} when they cannot be read.'''
+        b = self.BATTERY_REGISTERS
+        try:
+            return dict(
+                battery_soc_percent=b['soc'].read(transport),
+                battery_power_w=self.battery_power_w(transport),
+                total_battery_charged_kwh=b['total_charge'].read(transport),
+                total_battery_discharged_kwh=b['total_discharge'].read(transport),
+            )
+        except Exception as e:
+            logging.warning(f"{self.NAME} device: could not read battery data: {e}")
+            return {}
+
     def fault_registers(self):
         '''{name: FaultReg} to read each update, or None (no fault data).'''
-        return getattr(self, 'FAULT_REGISTERS', None)
+        registers = dict(getattr(self, 'FAULT_REGISTERS', None) or {})
+        if self.has_battery and self.BATTERY_FAULT_REGISTERS:
+            registers.update(self.BATTERY_FAULT_REGISTERS)
+        return registers or None
 
     def update(self):
         '''Updates all device stats.'''
         try:
             self.transport.open()
-            apply_readings(self, self.NAME, **self.read_values(self.transport))
+            if self.has_battery is None:
+                self.has_battery = self.detect_battery(self.transport)
+                logging.info(f"{self.NAME} device: " + (
+                    "battery detected" if self.has_battery else "no battery detected"))
+            values = self.read_values(self.transport)
+            if self.has_battery and self.BATTERY_REGISTERS:
+                values.update(self.read_battery(self.transport))
+            apply_readings(self, self.NAME, **values)
             registers = self.fault_registers()
             if registers:
                 self.fault_words = read_fault_words(
