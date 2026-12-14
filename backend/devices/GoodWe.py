@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from .modbus_common import apply_readings, init_data, parse_phases
+from .modbus_common import apply_readings, init_data, parse_has_battery, parse_phases
 
 
 # =============================================================================
@@ -43,30 +43,66 @@ FAULT_KEYS = {
 }
 
 
-def map_fault_words(data):
-    '''Raw fault/warning/status words from goodwe runtime data, or None.'''
+def map_fault_words(data, has_battery=False):
+    '''Raw fault/warning/status words from goodwe runtime data, or None.
+    With a battery, the inverter's battery status is included.'''
+    keys = dict(FAULT_KEYS)
+    if has_battery:
+        keys['battery_status'] = ('state', 'battery_status')
     words = {name: {'kind': kind, 'value': int(data[key])}
-             for name, (kind, key) in FAULT_KEYS.items()
+             for name, (kind, key) in keys.items()
              if isinstance(data.get(key), (int, float))}
     return words or None
 
 
-def map_runtime_data(data):
-    '''Maps a goodwe runtime data dict onto apply_readings() kwargs.'''
-    grid_export_w = _first(data, 'active_power', 'meter_active_power',
-                           'pgrid') or 0
+def has_battery_data(data):
+    '''True if the inverter reports a battery: it gives a state of charge and
+    its battery mode is not 0 ("no battery").'''
+    if data.get('battery_soc') is None:
+        return False
+    return data.get('battery_mode', 1) != 0
+
+
+def map_battery_data(data):
+    '''apply_readings() battery values from goodwe runtime data. Battery
+    power is reported + discharging; Sunalyzer uses + charging. Lifetime
+    totals are only reported by some families (ET); else left out.'''
+    values = dict(battery_soc_percent=float(data['battery_soc']),
+                  battery_power_w=-float(data.get('pbattery1') or 0))
+    charged = data.get('e_bat_charge_total')
+    discharged = data.get('e_bat_discharge_total')
+    if charged is not None and discharged is not None:
+        values.update(total_battery_charged_kwh=float(charged),
+                      total_battery_discharged_kwh=float(discharged))
+    return values
+
+
+def map_runtime_data(data, has_meter=True):
+    '''Maps a goodwe runtime data dict onto apply_readings() kwargs.
+    has_meter False (off-grid / no meter): no grid values are used.'''
     produced = _first(data, 'e_total')
-    fed_in = _first(data, 'meter_e_total_exp', 'e_total_exp')
-    imported = _first(data, 'meter_e_total_imp', 'e_total_imp')
-    if produced is None or fed_in is None:
-        raise ValueError("inverter did not report total PV or export energy")
+    if produced is None:
+        raise ValueError("inverter did not report total PV energy")
     values = dict(
         total_produced_kwh=float(produced),
-        total_fed_in_kwh=float(fed_in),
         pv_power_w=float(_first(data, 'ppv') or 0),
-        grid_power_w=-float(grid_export_w),
         load_power_w=_first(data, 'house_consumption', 'load_ptotal'),
     )
+    if not has_meter:
+        values.update(total_fed_in_kwh=0.0, total_imported_kwh=0.0,
+                      grid_power_w=0.0)
+        load_total = _first(data, 'e_load_total')
+        if load_total is not None:
+            values['total_consumed_kwh'] = float(load_total)
+        return values
+    grid_export_w = _first(data, 'active_power', 'meter_active_power',
+                           'pgrid') or 0
+    fed_in = _first(data, 'meter_e_total_exp', 'e_total_exp')
+    imported = _first(data, 'meter_e_total_imp', 'e_total_imp')
+    if fed_in is None:
+        raise ValueError("inverter did not report export energy")
+    values.update(total_fed_in_kwh=float(fed_in),
+                  grid_power_w=-float(grid_export_w))
     load_total = _first(data, 'e_load_total')
     if load_total is not None:
         values['total_consumed_kwh'] = float(load_total)
@@ -87,6 +123,11 @@ class GoodWe:
         self.family = cfg.get('family')
         self.comm_addr = int(cfg.get('comm_addr', 0))
         self.phases = parse_phases(cfg, self.NAME)
+        device_cfg = config.config_data.get('device') or {}
+        system = str(device_cfg.get('system', 'auto')).lower()
+        self.has_meter = (system != 'off_grid'
+                          and device_cfg.get('grid_meter', True) is not False)
+        self.has_battery = parse_has_battery(cfg, self.NAME)   # None = auto
         init_data(self)
 
         logging.info(f"{self.NAME} device: using {self.host_name}:{self.port}")
@@ -116,8 +157,15 @@ class GoodWe:
         '''Updates all device stats.'''
         try:
             data = asyncio.run(self._read())
-            apply_readings(self, self.NAME, **map_runtime_data(data))
-            self.fault_words = map_fault_words(data)
+            if self.has_battery is None:
+                self.has_battery = has_battery_data(data)
+                logging.info(f"{self.NAME} device: " + (
+                    "battery detected" if self.has_battery else "no battery detected"))
+            values = map_runtime_data(data, self.has_meter)
+            if self.has_battery and data.get('battery_soc') is not None:
+                values.update(map_battery_data(data))
+            apply_readings(self, self.NAME, **values)
+            self.fault_words = map_fault_words(data, self.has_battery)
         except Exception as e:
             logging.error(f"{self.NAME} device: error communicating with "
                           f"{self.host_name}:{self.port}: {e}")

@@ -29,6 +29,7 @@ device:
 #fronius:
 #  host_name: 192.168.178.200  # Host name/IP address of the Fronius end point
 #  has_meter: False # Is smart meter present?
+#  # has_battery: auto # auto | true | false (Gen24 battery: SOC and P_Akku)
 
 # Enable if you want to use Sunsynk/Deye hardware (set device.type to Sunsynk)
 # Choose one transport via "connection": solarman (WiFi/LAN dongle) or modbus_rtu (RS485).
@@ -58,6 +59,7 @@ device:
 #  serial_port:  /dev/ttyUSB0
 #  mb_slave_id:  1
 #  # invert_grid_power: false      # set true if import/export appear swapped
+#  # has_battery: auto             # auto | true | false (battery data from the inverter)
 
 # Huawei SUN2000 via Smart Dongle (enable Modbus TCP in FusionSolar) or inverter WLAN.
 #huawei:
@@ -72,6 +74,7 @@ device:
 #sungrow:
 #  connection:   modbus_tcp        # modbus_tcp | modbus_rtu
 #  phases:       1                 # 1 (SH-RS) | 3 (SH-RT)
+#  # has_battery: auto             # auto | true | false
 #  host_name:    192.168.178.203
 #  port:         502
 #  mb_slave_id:  1
@@ -80,6 +83,7 @@ device:
 #growatt:
 #  connection:   modbus_rtu        # modbus_rtu | modbus_tcp
 #  phases:       1                 # 1 | 3 (TL3 models)
+#  # has_battery: auto             # auto | true | false
 #  serial_port:  /dev/ttyUSB0
 #  mb_slave_id:  1
 
@@ -89,6 +93,7 @@ device:
 #  port:         8899              # 8899 (UDP); try 502 for newer Kit-20 / Ezlink modules
 #  phases:       3                 # 1 | 3
 #  # family:     ET                # optional: ET, EH, BT, ES, EM, DT, D-NS, XS ...
+#  # has_battery: auto             # auto | true | false
 
 # Electricity prices. Used to calculate earnings in the UI.
 prices:
